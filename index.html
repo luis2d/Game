@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>El Último Huésped</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;background:#040305;overflow:hidden;font-family:'VT323',monospace;display:flex;align-items:center;justify-content:center;}
+  #stage{position:relative;width:min(98vw,820px);aspect-ratio:16/9;background:#050308;box-shadow:0 0 0 2px #14101a,0 0 50px rgba(0,0,0,.9);overflow:hidden;}
+  canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;}
+
+  #hud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:2.2% 3%;z-index:6;}
+  #left-hud{display:flex;flex-direction:column;gap:3px;}
+  #cordwrap{display:none;flex-direction:column;gap:3px;}
+  #cordlabel{color:#b8ae98;font-size:clamp(11px,2.2vw,17px);letter-spacing:1px;text-shadow:1px 1px 0 #000;}
+  #cordbar{width:clamp(110px,30vw,190px);height:8px;border:1px solid #3a3d46;background:#12131a;}
+  #cordfill{height:100%;width:100%;background:#6f9a3a;transition:width .08s linear;}
+  #ruise{color:#7fb0d0;font-size:clamp(11px,2vw,15px);text-shadow:1px 1px 0 #000;display:none;}
+  #ruise.cd{color:#5a5560;}
+  #inv{display:flex;gap:6px;margin-top:2px;flex-wrap:wrap;}
+  .item{color:#5a554d;font-size:clamp(10px,1.9vw,14px);border:1px solid #2a2630;padding:0 4px;text-shadow:1px 1px 0 #000;}
+  .item.have{color:#cabf9a;border-color:#4a4030;}
+  #right-hud{display:flex;flex-direction:column;align-items:flex-end;}
+  #obj{color:#b8ae98;font-size:clamp(12px,2.4vw,19px);text-align:right;text-shadow:2px 2px 0 #000;max-width:50vw;line-height:1.1;}
+  #chap{color:#6f6a5e;font-size:clamp(10px,1.9vw,14px);text-align:right;text-shadow:1px 1px 0 #000;}
+  #sound-btn{pointer-events:auto;cursor:pointer;background:rgba(8,6,12,.6);border:1px solid #241f30;color:#8a8070;font-family:'VT323',monospace;font-size:clamp(11px,2vw,15px);padding:1px 7px;margin-top:3px;}
+
+  #dialogue{position:absolute;left:3%;right:3%;bottom:3%;min-height:23%;z-index:7;background:rgba(6,5,10,.93);border:2px solid #322c46;padding:2.4% 3%;display:none;}
+  #dia-speaker{font-size:clamp(15px,3vw,23px);margin-bottom:1.4%;letter-spacing:1px;}
+  #dia-text{color:#cfc7bb;font-size:clamp(15px,3vw,22px);line-height:1.18;min-height:2.4em;}
+  #dia-next{position:absolute;right:3%;bottom:3%;color:#5f5972;font-size:clamp(12px,2.1vw,17px);animation:blink 1s steps(2) infinite;}
+  @keyframes blink{50%{opacity:.2}}
+  .sp-daniel{color:#9fc0e0;} .sp-mateo{color:#e0a85a;} .sp-elena{color:#e0b060;} .sp-clara{color:#7fc8a0;} .sp-sofia{color:#c89ad0;}
+  .sp-sys{color:#7f7a68;} .sp-think{color:#8a86a0;} .sp-entity{color:#c0484e;}
+
+  #hint{position:absolute;left:50%;bottom:2%;transform:translateX(-50%);z-index:6;color:#e0c878;font-size:clamp(13px,2.3vw,18px);text-shadow:1px 1px 0 #000;display:none;background:rgba(6,5,10,.5);padding:1px 8px;}
+  #toast{position:absolute;left:50%;top:18%;transform:translateX(-50%);z-index:8;color:#cabf9a;font-size:clamp(13px,2.4vw,18px);background:rgba(6,5,10,.92);border:1px solid #463c2c;padding:3px 12px;display:none;text-shadow:1px 1px 0 #000;text-align:center;}
+
+  .screen{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6%;background:radial-gradient(ellipse at center,rgba(12,8,16,.9),rgba(3,2,5,.99));}
+  .screen.hidden{display:none;}
+  .title{font-family:'Press Start 2P',monospace;color:#cdc0b0;font-size:clamp(12px,3.2vw,24px);line-height:1.5;text-shadow:0 0 14px rgba(180,40,40,.4),2px 2px 0 #000;}
+  .title .red{color:#b22;} .title .blue{color:#6aa;}
+  .subtitle{color:#857d71;font-size:clamp(14px,2.7vw,21px);margin-top:5%;max-width:38ch;line-height:1.35;}
+  .pbtn{font-family:'Press Start 2P',monospace;cursor:pointer;margin-top:7%;background:transparent;color:#ddd;border:2px solid #b22;padding:13px 20px;font-size:clamp(9px,2vw,14px);letter-spacing:1px;transition:.2s;}
+  .pbtn:hover{background:#b22;color:#fff;box-shadow:0 0 22px rgba(200,40,40,.5);}
+  .controls-note{color:#5a554d;font-size:clamp(12px,2.1vw,16px);margin-top:5%;line-height:1.5;}
+  .chap-card{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#040305;}
+  .chap-card.hidden{display:none;}
+  .chap-card .ct{font-family:'Press Start 2P',monospace;color:#cdc0b0;font-size:clamp(12px,3vw,22px);line-height:1.6;}
+  .chap-card .cs{color:#7a7468;font-size:clamp(13px,2.5vw,19px);margin-top:4%;}
+
+  #touch{position:absolute;inset:0;z-index:6;pointer-events:none;display:none;}
+  .tbtn{position:absolute;bottom:4%;width:13%;aspect-ratio:1;border-radius:50%;pointer-events:auto;background:rgba(36,32,48,.35);border:2px solid rgba(150,140,170,.4);color:#cfc7bb;font-family:'VT323',monospace;font-size:clamp(16px,4.2vw,28px);display:flex;align-items:center;justify-content:center;}
+  #t-left{left:3%;}#t-right{left:18%;}#t-ruise{right:18%;background:rgba(40,70,110,.35);border-color:rgba(90,150,210,.5);}#t-act{right:3%;background:rgba(120,30,30,.35);border-color:rgba(200,70,70,.5);}
+  .tbtn:active{background:rgba(200,70,70,.4);}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="384" height="216"></canvas>
+
+  <div id="hud">
+    <div id="left-hud">
+      <div id="cordwrap"><div id="cordlabel">CORDURA</div><div id="cordbar"><div id="cordfill"></div></div></div>
+      <div id="ruise">Ruiseñor [Q] listo</div>
+      <div id="inv">
+        <span class="item" data-it="nightingale">Ruiseñor</span>
+        <span class="item" data-it="crank">Manivela</span>
+        <span class="item" data-it="kerosene">Queroseno</span>
+        <span class="item" data-it="matches">Cerillas</span>
+      </div>
+    </div>
+    <div id="right-hud">
+      <div id="obj">—</div>
+      <div id="chap">Prólogo</div>
+      <button id="sound-btn">♪ on</button>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+  <div id="hint">▲ E / ↑ examinar</div>
+
+  <div id="dialogue"><div id="dia-speaker"></div><div id="dia-text"></div><div id="dia-next">▼ E</div></div>
+
+  <div id="touch">
+    <button id="t-left" class="tbtn">◀</button>
+    <button id="t-right" class="tbtn">▶</button>
+    <button id="t-ruise" class="tbtn">♪</button>
+    <button id="t-act" class="tbtn">E</button>
+  </div>
+
+  <div id="chapcard" class="chap-card hidden"><div class="ct" id="chapct"></div><div class="cs" id="chapcs"></div></div>
+
+  <div id="title" class="screen">
+    <div class="title">EL ÚLTIMO<br><span class="red">HUÉSPED</span></div>
+    <div class="subtitle">No te alejes de la luz… aunque la sostenga quien no debes.</div>
+    <div class="controls-note">← → mover · E / ↑ examinar · Q ruiseñor<br>(en móvil usa los botones)</div>
+    <button id="play-btn" class="pbtn">Empezar</button>
+  </div>
+
+  <div id="fail" class="screen hidden">
+    <div class="title" style="color:#b22">LA OSCURIDAD<br>TE RECLAMÓ</div>
+    <div class="subtitle">Te alejaste demasiado de la luz.</div>
+    <button id="retry-btn" class="pbtn">Reintentar capítulo</button>
+  </div>
+
+  <div id="endscr" class="screen hidden">
+    <div class="title" id="end-title"></div>
+    <div class="subtitle" id="end-sub"></div>
+    <button id="end-btn" class="pbtn">Volver al inicio</button>
+  </div>
+</div>
+
+<script>
+(() => {
+"use strict";
+const cv=document.getElementById('game'), ctx=cv.getContext('2d'); ctx.imageSmoothingEnabled=false;
+const lc=document.createElement('canvas'); lc.width=384; lc.height=216; const lx=lc.getContext('2d');
+const VW=384, VH=216;
+const el=id=>document.getElementById(id);
+const elObj=el('obj'), elChap=el('chap'), elDia=el('dialogue'), elSpk=el('dia-speaker'), elTxt=el('dia-text'),
+      elHint=el('hint'), elToast=el('toast'), elCordW=el('cordwrap'), elCordF=el('cordfill'), elRuise=el('ruise');
+
+let state='title', lastT=0, gameT=0;
+const keys={}, flags={};
+const inv={nightingale:false,nightingale_fixed:false,crank:false,kerosene:false,matches:false};
+let cam=0, inspectArt=null, toastT=0, shake=0;
+let cord=1, songStable=0, songCD=0, lampFlick=1;
+let sceneId=null, scene=null, restartScene='prologue';
+const player={x:70,facing:1,walk:0,moving:false};
+const creature={active:false,x:0,vis:0};
+let flash=0,nextBolt=3,boltSeq=0,boltT=0,smokeT=0;
+const motes=[]; for(let i=0;i<50;i++) motes.push({x:Math.random()*680,y:40+Math.random()*120,vx:(Math.random()-.5)*3,vy:(Math.random()-.3)*2});
+let dq=[],dqi=0,typed=0,typing=false,onEndCb=null,afterDia=null;
+
+// ---------- dialogue helpers ----------
+function D(t){return{w:'DANIEL',c:'sp-daniel',t};}
+function M(t){return{w:'MATEO',c:'sp-mateo',t};}
+function E(t){return{w:'ELENA ▷ cinta',c:'sp-elena',t};}
+function CL(t){return{w:'CLARA ▷ radio',c:'sp-clara',t};}
+function SO(t){return{w:'CARTA DE SOFÍA',c:'sp-sofia',t};}
+function EN(t){return{w:'¿…?',c:'sp-entity',t};}
+function TH(t){return{w:'',c:'sp-think',t};}
+function SY(t){return{w:'',c:'sp-sys',t};}
+
+function startDialogue(seq,cb,art){ dq=seq;dqi=0;onEndCb=cb||null;inspectArt=art||null;
+  state='dialogue'; elDia.style.display='block'; elHint.style.display='none'; showPage(); }
+function showPage(){ const p=dq[dqi]; elSpk.textContent=p.w; elSpk.className=p.c; typed=0; typing=true; elTxt.textContent=''; }
+function advance(){ if(typing){ typed=dq[dqi].t.length; typing=false; elTxt.textContent=dq[dqi].t; return; }
+  dqi++; if(dqi>=dq.length){ endDialogue(); return; } showPage(); }
+function endDialogue(){ elDia.style.display='none'; inspectArt=null; state='play';
+  const cb=onEndCb; onEndCb=null; if(cb) cb(); if(afterDia){ const a=afterDia; afterDia=null; a(); } }
+function toast(m){ elToast.textContent=m; elToast.style.display='block'; toastT=2.6; }
+function setObj(t){ elObj.textContent=t; }
+function give(it,label){ inv[it]=true; document.querySelector('.item[data-it="'+it+'"]')?.classList.add('have'); if(label) toast('Obtenido: '+label); }
+function refreshInv(){ for(const k of ['nightingale','crank','kerosene','matches']) document.querySelector('.item[data-it="'+k+'"]')?.classList.toggle('have', !!inv[k]||(k==='nightingale'&&inv.nightingale)); 
+  const ng=document.querySelector('.item[data-it="nightingale"]'); if(ng) ng.textContent = inv.nightingale_fixed?'Ruiseñor✓':'Ruiseñor'; }
+
+// ---------- INPUT ----------
+addEventListener('keydown',ev=>{ const k=ev.key.toLowerCase();
+  if(['arrowleft','arrowright','arrowup','arrowdown',' '].includes(k)) ev.preventDefault();
+  keys[k]=true; if(k==='e'||k==='arrowup'||k===' '||k==='enter') tryInteract(); if(k==='q') useRuise(); });
+addEventListener('keyup',ev=>{ keys[ev.key.toLowerCase()]=false; });
+function tryInteract(){ if(state==='dialogue'){ advance(); return; }
+  if(state==='play'&&activeObj){ const o=activeObj; startDialogue(o.seq(),o.onEnd,o.art); } }
+function useRuise(){ if(state!=='play'||!scene.sanity) return; if(!inv.nightingale_fixed && !inv.nightingale) return;
+  if(songCD>0||songStable>0) return; songStable=inv.nightingale_fixed?6:4; songCD=10; toast('♪ El ruiseñor suena en tu memoria…'); ruiseTone(); }
+const isTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
+if(isTouch){ el('touch').style.display='block';
+  const hold=(id,key)=>{const b=el(id); b.addEventListener('touchstart',e=>{keys[key]=true;e.preventDefault();},{passive:false}); b.addEventListener('touchend',e=>{keys[key]=false;e.preventDefault();},{passive:false});};
+  hold('t-left','arrowleft'); hold('t-right','arrowright');
+  el('t-act').addEventListener('touchstart',e=>{tryInteract();e.preventDefault();},{passive:false});
+  el('t-ruise').addEventListener('touchstart',e=>{useRuise();e.preventDefault();},{passive:false}); }
+
+// ---------- AUDIO ----------
+let actx=null,audioOn=true,droneG=null,rainG=null;
+function initAudio(){ if(actx) return; try{ actx=new (window.AudioContext||window.webkitAudioContext)();
+  const o=actx.createOscillator(); o.type='sawtooth'; o.frequency.value=38; const lp=actx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=110;
+  droneG=actx.createGain(); droneG.gain.value=0.045; o.connect(lp); lp.connect(droneG); droneG.connect(actx.destination); o.start();
+  const buf=actx.createBuffer(1,actx.sampleRate*2,actx.sampleRate); const dch=buf.getChannelData(0); for(let i=0;i<dch.length;i++) dch[i]=Math.random()*2-1;
+  const src=actx.createBufferSource(); src.buffer=buf; src.loop=true; const bp=actx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=1500; bp.Q.value=0.5;
+  rainG=actx.createGain(); rainG.gain.value=0; src.connect(bp); bp.connect(rainG); rainG.connect(actx.destination); src.start();
+}catch(e){ actx=null; } }
+function beep(type,f1,f2,dur,vol){ if(!actx||!audioOn) return; const t=actx.currentTime;
+  const o=actx.createOscillator(); o.type=type; o.frequency.setValueAtTime(f1,t); o.frequency.exponentialRampToValueAtTime(Math.max(1,f2),t+dur);
+  const g=actx.createGain(); g.gain.value=0.0001; g.gain.exponentialRampToValueAtTime(vol,t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+dur+0.02); }
+function thunder(st){ if(!actx||!audioOn) return; const t=actx.currentTime; const buf=actx.createBuffer(1,actx.sampleRate,actx.sampleRate); const dch=buf.getChannelData(0);
+  for(let i=0;i<dch.length;i++) dch[i]=(Math.random()*2-1)*Math.pow(1-i/dch.length,2); const src=actx.createBufferSource(); src.buffer=buf;
+  const lp=actx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=220; const g=actx.createGain(); g.gain.value=0.0001;
+  g.gain.exponentialRampToValueAtTime(0.45*st,t+0.05); g.gain.exponentialRampToValueAtTime(0.0001,t+0.9); src.connect(lp); lp.connect(g); g.connect(actx.destination); src.start(t); }
+function sting(){ beep('sawtooth',1000,170,0.55,0.3); }
+function screech(){ beep('sawtooth',1200,160,0.6,0.3); beep('square',300,90,0.5,0.2); }
+function sealBreak(){ beep('sawtooth',200,1400,0.4,0.25); beep('sine',900,200,0.5,0.2); }
+function growl(){ beep('sawtooth',70,40,0.8,0.25); }
+function ruiseTone(){ if(!actx||!audioOn) return; const t=actx.currentTime; [523,659,784,659].forEach((f,i)=>{ const o=actx.createOscillator(); o.type='triangle'; o.frequency.value=f;
+  const g=actx.createGain(); g.gain.value=0.0001; const s=t+i*0.16; g.gain.exponentialRampToValueAtTime(0.16,s+0.02); g.gain.exponentialRampToValueAtTime(0.0001,s+0.2); o.connect(g); g.connect(actx.destination); o.start(s); o.stop(s+0.22); }); }
+function fireSound(){ if(!actx||!audioOn) return; const t=actx.currentTime; const buf=actx.createBuffer(1,actx.sampleRate*2,actx.sampleRate); const dch=buf.getChannelData(0);
+  for(let i=0;i<dch.length;i++) dch[i]=(Math.random()*2-1)*0.5; const src=actx.createBufferSource(); src.buffer=buf; const bp=actx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=600;
+  const g=actx.createGain(); g.gain.value=0.0001; g.gain.exponentialRampToValueAtTime(0.25,t+0.3); g.gain.exponentialRampToValueAtTime(0.0001,t+1.8); src.connect(bp); bp.connect(g); g.connect(actx.destination); src.start(t); }
+el('sound-btn').addEventListener('click',()=>{ audioOn=!audioOn; el('sound-btn').textContent=audioOn?'♪ on':'♪ off'; if(droneG) droneG.gain.value=audioOn?0.045:0; if(rainG) rainG.gain.value=(audioOn&&scene&&scene.rain)?0.06:0; });
+let beatT=0;
+
+// =================== SCENES ===================
+let activeObj=null;
+const FLY=182; // default floor
+function ngText(){ return inv.nightingale_fixed?'reparado, listo para cantar':'roto, le falta la manivela'; }
+
+const scenes={
+  prologue:{ chap:'Prólogo — El apartamento de Elena', w:560, floorY:178, kind:'apartment', rain:true, mateo:null, sanity:false,
+    intro:[ TH("El apartamento de Elena. Vacío. La tormenta golpea los cristales."), SY("Busca alguna pista de dónde está tu hermana. (3)") ],
+    obj:'Registra el apartamento (0/3)',
+    objects:[
+      {id:'window',x:120,range:26,seq:()=>flags.win?[D("Solo lluvia y relámpagos ahí fuera.")]:[D("Me asomo a la calle… ¿su coche? No. Nada.")],onEnd:()=>{ if(!flags.win){flags.win=true; flash=1; boltSeq=3; boltT=0; sting(); afterDia=()=>startDialogue([D("Por un segundo, en el cristal… algo de brazos largos detrás de mí."),TH("(Cálmate. No hay nada.)")]); } }},
+      {id:'desk',x:276,range:26,art:'desk',seq:()=>[ D("Mapas con una ruta al bosque. Y su grabadora, con una cinta dentro."), SY("Reproduces la cinta…"),
+        E("Dani… si oyes esto, no regresé. El Hotel Bellavista es una trampa de caza."),
+        E("Sella las salidas con sombras de runas rojas: los Sellos del Huésped. Solo caen destruyendo los tótems que los alimentan."),
+        E("Voy a romper el pacto. No me busques. Te quiero."), D("…El Hotel Bellavista. Elena, ¿qué hiciste?") ],onEnd:()=>clue('tape')},
+      {id:'photo',x:352,range:24,seq:()=>[ D("Una foto: papá, mamá… y detrás, ese hotel. ¿Qué hicieron ahí?") ],onEnd:()=>clue('photo')},
+      {id:'night',x:418,range:24,seq:()=>[ D("El ruiseñor de madera que talló papá. Roto: le falta la manivela de bronce."), D("\"Mientras el ruiseñor cante, las sombras no pueden tocarte.\" Lo guardo.") ],onEnd:()=>{ give('nightingale','Ruiseñor de Madera (roto)'); clue('night'); }},
+      {id:'door',x:520,range:22,door:true,seq:()=>flags.clues>=3?[D("Ya sé a dónde fuiste. Voy para allá, Elena.")]:[D("Aún no. Debo registrar el apartamento.")],onEnd:()=>{ if(flags.clues>=3) go('lobby'); }},
+    ]},
+  lobby:{ chap:'Acto I — El Vestíbulo', w:640, floorY:182, kind:'hotel', mateo:340, sanity:true,
+    intro:[ M("Pasa, muchacho. Este viejo hotel muerde a quien se demora en la oscuridad."),
+      M("Cerca de mi lámpara nada puede tocarte. Lejos de la luz… la cabeza juega."),
+      D("¿Por qué me ayudas?"), M("Porque a una muchacha como tu hermana no se la deja sola aquí."),
+      TH("(…Yo no le dije que buscaba a mi hermana.)"), SY("Busca la salida. No te alejes de la luz.") ],
+    obj:'Encuentra la salida del vestíbulo',
+    objects:[
+      {id:'mateo',x:340,range:24,seq:()=>flags.totem?[M("Rompe ese tótem y el camino se abrirá.")]:[M("Quédate cerca, la luz es lo único honesto aquí.")]},
+      {id:'polaroid',x:296,range:22,art:'polaroid',seq:()=>{flags.polaroid=true;return[ D("Una Polaroid: 1985. El recepcionista es idéntico a Mateo. Idéntico."), D("Y detrás, en la pared, una sombra con garras."), M("Mi padre trabajó aquí. Un aire de familia. Y eso es humedad en el revelado."), TH("(El mismo lunar. La misma cara. No es un aire de familia.)") ];}},
+      {id:'totem',x:46,range:24,seq:()=>flags.totem?[D("Solo ceniza y olor a quemado.")]:[ D("Huesos y pelo atados con hilo rojo. Late como un corazón."), SY("Lo destrozas. El hilo se deshace.") ],onEnd:()=>{ if(!flags.totem) breakSeal(1,'Vuelve a la salida y cruza al ala este'); }},
+      {id:'seal',x:600,range:26,seal:1,seq:()=>flags.seal1done?[D("El umbral está libre."),M("Adelante. Yo te alumbro.")]:[ D("La salida: humo negro y runas rojas palpitantes."), M("Un Sello del Huésped. Destruye el tótem que lo alimenta, en algún rincón oscuro.") ],onEnd:()=>{ if(flags.seal1done) go('service'); else setObj('Destruye el tótem (rincón oscuro izquierdo)'); }},
+    ]},
+  service:{ chap:'Acto II — El ala de servicios', w:620, floorY:182, kind:'hotel', mateo:330, sanity:true,
+    intro:[ M("El ala de servicios. La oficina del gerente guarda secretos. Mantente cerca de mí."),
+      SY("Encuentra el modo de abrir el ala interior. Y lo que necesitarás para lo que viene.") ],
+    obj:'Explora el ala de servicios',
+    objects:[
+      {id:'mateo',x:330,range:24,seq:()=>[M("Cuanto antes salgamos de aquí, mejor para los dos.")]},
+      {id:'radio',x:120,range:22,seq:()=>{flags.radio=true;return[ SY("La radio cruje. Una voz de mujer, entrecortada…"),
+        CL("…si alguien me oye… el hombre de la lámpara… no es lo que parece…"), CL("…el que ofrece su luz… es el que caza… huye antes de…"),
+        M("Estática. Interferencias de la tormenta. No hagas caso a fantasmas en la radio."), TH("(No era estática. Era una advertencia. Y él lo sabe. Disimula, Daniel.)") ];}},
+      {id:'note',x:200,range:22,seq:()=>{flags.code=true;return[ D("Una nota de mantenimiento: 'Combinación de la caja — el año del pacto. 1995.'") ];}},
+      {id:'safe',x:262,range:24,art:'letter',seq:()=>{ if(inv.kerosene) return[D("La caja está vacía. Ya tomé lo que guardaba.")];
+        if(!flags.code) return[D("Una caja fuerte. Pide una combinación que no tengo.")];
+        flags.letter=true; return[ SY("Marcas 1-9-9-5. La caja cede."), SO("Hijos míos: si leéis esto, el pacto se rompió mal."),
+        SO("En 1995 ofrecimos nuestras vidas al hotel para que os dejara crecer lejos de aquí. Cada ciclo, reclama a un huésped."),
+        SO("No vengáis nunca. Y si venís… el fuego es lo único que lo libera. Os queremos."),
+        D("Queroseno. Y una caja de cerillas secas. Los guardo."), TH("Mamá. Papá. Por eso crecimos solos.") ];},onEnd:()=>{ if(flags.code){ give('kerosene','Lata de queroseno'); give('matches','Cerillas secas'); } }},
+      {id:'totem2',x:48,range:24,seq:()=>flags.totem2?[D("Ceniza.")]:[ D("Otro tótem. Late más fuerte que el anterior."), SY("Lo destruyes.") ],onEnd:()=>{ if(!flags.totem2) breakSeal(2,'Cruza al salón de baile'); }},
+      {id:'seal',x:582,range:26,seal:2,seq:()=>{ if(flags.seal2done){ if(!inv.kerosene){ return[ TH("(Algo me dice que aún me falta lo que guarda la caja fuerte… pero no puedo perder más tiempo.)"), D("Sigo adelante.") ]; } return[D("El sello cayó. El salón de baile espera.")]; }
+        return[ D("Otro sello de runas rojas. Necesito destruir su tótem."), M("Igual que antes, muchacho.") ]; },onEnd:()=>{ if(flags.seal2done) go('ballroom'); else setObj('Destruye el segundo tótem (rincón izquierdo)'); }},
+    ]},
+  ballroom:{ chap:'Acto III — El salón de baile', w:600, floorY:184, kind:'ballroom', mateo:430, sanity:false,
+    intro:[ SY("El salón de baile. Luz de luna por el techo de cristal roto. En el centro, un altar."), M("Casi en casa, muchacho. Ya casi.") ],
+    obj:'Acércate al altar',
+    objects:[
+      {id:'altar',x:230,range:26,seq:()=>{ if(inv.crank||inv.nightingale_fixed) return[D("La mochila de Elena, vacía. Sobre el altar ya no queda nada más.")];
+        return[ D("La mochila de Elena. Y sobre el altar… ¡la manivela de bronce!"), SY("Tomas la manivela. Encaja en el ruiseñor con un clic."), D("El ruiseñor está completo. Si canta, las sombras no podrán tocarme.") ];},onEnd:()=>{ if(!inv.crank){ give('crank'); inv.nightingale_fixed=true; refreshInv(); setObj('Enfréntate a Mateo'); } }},
+      {id:'mateo',x:430,range:30,seq:()=> flags.revealed?[M("Toma la luz, muchacho. Quédate para siempre.")]:revealPages(), onEnd:()=>{ if(flags.revealed && !flags.finished){ flags.finished=true; finishGame(); } }},
+    ]},
+};
+function clue(id){ if(flags['c_'+id]) return; flags['c_'+id]=true; flags.clues=(flags.clues||0)+1;
+  setObj('Registra el apartamento ('+flags.clues+'/3)'); if(flags.clues>=3) setObj('Sal por la puerta'); }
+function breakSeal(n,nextObj){ flags['totem'+(n===1?'':n)]=true; flags['seal'+n+'done']=true; screech(); shake=4; setTimeout(sealBreak,400);
+  setObj(nextObj); creature.active=false; afterDia=()=>startDialogue([ M(n===1?"¡El sello ha caído! Te dije que confiaras en mí.":"Bien. El último tramo nos espera.") ]); }
+
+function revealPages(){
+  flags.revealed=true;
+  return [
+    M("Lo lograste. Justo como ella. Justo como todos."),
+    D("¿Dónde está Elena? ¿Qué le hiciste?"),
+    M("Está aquí. En las paredes. En la luz. Conmigo, para siempre."),
+    SY("Mateo se quita el guante. La piel se desprende como papel quemado. Debajo: oscuridad pura y runas rojas."),
+    EN("Yo también fui huésped, una vez. Alguien me ofreció su lámpara… y me convertí en ella."),
+    EN("Ahora te la ofrezco a ti, muchacho. Toma la luz. Quédate. Para siempre."),
+  ];
+}
+function finishGame(){ // decide ending from inventory
+  if(inv.kerosene && inv.matches && inv.nightingale_fixed){
+    startDialogue([
+      D("No. Esta vez el ciclo se rompe."),
+      SY("Das cuerda al ruiseñor. La melodía te envuelve en una luz azul; la oscuridad retrocede, aullando."),
+      SY("Rocías el altar con queroseno. Enciendes una cerilla."),
+      D("Por mamá. Por papá. Por ti, Elena."),
+      EN("¡No! ¡La luz es mía! ¡MÍA!"),
+      SY("El Hotel Bellavista arde. Sales al amanecer con el ruiseñor entre las manos, aún sonando."),
+    ], ()=>{ fireSound(); endGame(true); });
+  } else {
+    startDialogue([
+      D("Yo… no tengo cómo detenerte."),
+      SY("La lámpara de Mateo se apaga. La oscuridad se cierra. Brazos largos por todas partes."),
+      EN("Bienvenido a casa. Ahora tú sostienes la lámpara."),
+      SY("Daniel se convierte en el nuevo Último Huésped. El ciclo continúa."),
+    ], ()=>{ growl(); endGame(false); });
+  }
+}
+
+// ---------- scene flow ----------
+function go(id){ fadeTo(()=>enter(id)); }
+function enter(id){
+  sceneId=id; scene=scenes[id]; player.x= id==='prologue'?70: id==='ballroom'?70:300; player.facing= id==='lobby'||id==='service'?-1:1;
+  cord=1; songStable=0; songCD=0; creature.active=false; creature.vis=0; cam=0; restartScene=id;
+  elChap.textContent=scene.chap; setObj(scene.obj);
+  elCordW.style.display=scene.sanity?'flex':'none'; elRuise.style.display=scene.sanity?'block':'none';
+  if(rainG) rainG.gain.value=(audioOn&&scene.rain)?0.06:0;
+  showChapCard(scene.chap, ()=>{ startDialogue(scene.intro, ()=>{ state='play'; }); });
+}
+let chapTimer=0, chapCb=null;
+function showChapCard(txt,cb){ const card=el('chapcard'); el('chapct').textContent=txt.split('—')[0].trim(); el('chapcs').textContent=(txt.split('—')[1]||'').trim();
+  card.classList.remove('hidden'); state='card'; chapTimer=1.8; chapCb=cb; }
+function fadeTo(cb){ const ov=document.createElement('div'); ov.style.cssText='position:absolute;inset:0;background:#000;opacity:0;z-index:9;transition:opacity .7s;pointer-events:none;';
+  el('stage').appendChild(ov); requestAnimationFrame(()=>ov.style.opacity='1'); setTimeout(()=>{ cb(); ov.style.opacity='0'; setTimeout(()=>ov.remove(),700); },720); }
+
+function fail(){ state='fail'; beep('sawtooth',900,60,0.9,0.32); creature.active=false; el('fail').classList.remove('hidden'); }
+function endGame(good){ state='end';
+  fadeTo(()=>{ const t=el('end-title'), s=el('end-sub');
+    if(good){ t.innerHTML='FINAL <span class="blue">VERDADERO</span><br>El ciclo se rompe'; s.textContent='Sobreviviste. Elena se fue, pero el hotel ya no reclamará a nadie más. El ruiseñor sigue cantando.'; }
+    else { t.innerHTML='FINAL<br><span class="red">EL NUEVO HUÉSPED</span>'; s.textContent='El hotel te tomó. La próxima vez, serás tú quien ofrezca la lámpara. Explora más a fondo: el fuego era la única salida.'; }
+    el('endscr').classList.remove('hidden'); }); }
+
+// =================== UPDATE ===================
+function update(dt){ gameT+=dt;
+  if(toastT>0){ toastT-=dt; if(toastT<=0) elToast.style.display='none'; }
+  lampFlick=0.92+Math.sin(gameT*6)*0.05+(Math.random()<0.03?-0.18:0); smokeT+=dt; shake=Math.max(0,shake-dt*6);
+  if(songCD>0) songCD-=dt; if(songStable>0) songStable-=dt;
+  if(scene&&scene.kind==='apartment') updateWeather(dt);
+
+  if(scene&&scene.sanity){
+    if(songStable>0){ elRuise.textContent='♪ sonando… '+songStable.toFixed(1)+'s'; elRuise.className=''; }
+    else if(songCD>0){ elRuise.textContent='Ruiseñor [Q] '+songCD.toFixed(0)+'s'; elRuise.className='cd'; }
+    else { elRuise.textContent='Ruiseñor [Q] listo'; elRuise.className=''; }
+  }
+
+  if(state==='play'){
+    let dir=0; if(keys['arrowleft']||keys['a']) dir-=1; if(keys['arrowright']||keys['d']) dir+=1;
+    player.moving=dir!==0; if(dir!==0) player.facing=dir;
+    player.x+=dir*58*dt; player.x=Math.max(24,Math.min(scene.w-24,player.x));
+    player.walk=player.moving?player.walk+dt*10:0;
+
+    if(scene.sanity){
+      const dl=Math.abs(player.x-scene.mateo); const inLight=dl<76*0.9;
+      if(songStable>0) cord=Math.min(1,cord+0.05*dt);
+      else if(inLight) cord=Math.min(1,cord+0.26*dt);
+      else { const deep=Math.min(1,(dl-76*0.9)/130); cord=Math.max(0,cord-(0.06+0.085*deep)*dt); }
+      elCordF.style.width=(cord*100)+'%'; elCordF.style.background=cord>0.5?'#6f9a3a':cord>0.25?'#c89a30':'#c02828';
+      if(cord<0.42&&!flags['warn'+sceneId]){ flags['warn'+sceneId]=true; startDialogue([TH("(Esas voces no son reales. Vuelve a la luz.)")]); }
+      if(cord<0.26&&!inLight&&!creature.active&&!flags['seal'+(sceneId==='lobby'?1:2)+'done']) spawnCreature();
+      if(creature.active){ creature.x+=Math.sign(player.x-creature.x)*30*dt; creature.vis=Math.min(1,creature.vis+dt*2);
+        if(inLight){ creature.vis-=dt*3; if(creature.vis<=0) creature.active=false; }
+        if(Math.abs(player.x-creature.x)<11&&!inLight){ fail(); return; } }
+      if(cord<=0){ fail(); return; }
+      const danger=1-cord; beatT-=dt; if(beatT<=0&&danger>0.25){ beep('sine',70,40,0.16,0.3+danger*0.4); beatT=1.2-danger*0.7; }
+    }
+
+    activeObj=null; let best=999;
+    for(const o of scene.objects){ const dx=Math.abs(player.x-o.x); if(dx<o.range&&dx<best){best=dx;activeObj=o;} }
+    if(activeObj){ elHint.style.display='block'; elHint.textContent=activeObj.door?'▲ E / ↑ salir':activeObj.id==='mateo'?'▲ E / ↑ hablar':activeObj.seal&&!flags['seal'+activeObj.seal+'done']?'▲ E / ↑ examinar':'▲ E / ↑ examinar'; }
+    else elHint.style.display='none';
+  }
+  let target=Math.max(0,Math.min(scene.w-VW, player.x-VW/2)); cam+=(target-cam)*Math.min(1,dt*8);
+  for(const m of motes){ m.x+=m.vx*dt; m.y+=m.vy*dt; if(m.y<36)m.y=150; if(m.y>160)m.y=40; if(m.x<0)m.x+=scene.w; if(m.x>scene.w)m.x-=scene.w; }
+  if(typing){ typed+=dt*48; const f=dq[dqi].t; const n=Math.min(f.length,Math.floor(typed)); elTxt.textContent=f.slice(0,n); if(n>=f.length) typing=false; }
+
+  if(state==='card'){ chapTimer-=dt; if(chapTimer<=0){ el('chapcard').classList.add('hidden'); const cb=chapCb; chapCb=null; if(cb) cb(); } }
+}
+function spawnCreature(){ creature.active=true; creature.vis=0; growl(); creature.x=player.x<scene.mateo?6:scene.w-6; }
+function updateWeather(dt){ if(boltSeq===0){ nextBolt-=dt; if(nextBolt<=0){ boltSeq=1; boltT=0; nextBolt=4+Math.random()*7; } }
+  if(boltSeq>0){ boltT+=dt; if(boltSeq===1){ flash=0.9; if(boltT>0.06){boltSeq=2;boltT=0;} } else if(boltSeq===2){ flash=0.15; if(boltT>0.05){boltSeq=3;boltT=0;} }
+    else if(boltSeq===3){ flash=1; if(boltT>0.08){boltSeq=4;boltT=0; thunder(0.5+Math.random()*0.4);} } else if(boltSeq===4){ flash=Math.max(0,flash-dt*3); if(flash<=0){boltSeq=0;} } }
+  else flash=Math.max(0,flash-dt*3); }
+
+// =================== RENDER ===================
+function px(x,y,w,h,c){ ctx.fillStyle=c; ctx.fillRect(Math.round(x),Math.round(y),w,h); }
+function carve(x,y,r,a){ const g=lx.createRadialGradient(x,y,2,x,y,r); g.addColorStop(0,'rgba(255,255,255,'+a+')'); g.addColorStop(0.55,'rgba(255,255,255,'+(a*0.5)+')'); g.addColorStop(1,'rgba(255,255,255,0)'); lx.fillStyle=g; lx.beginPath(); lx.arc(x,y,r,0,7); lx.fill(); }
+function carveCone(ox,oy,ang,len,half){ lx.save(); lx.beginPath(); lx.moveTo(ox,oy); lx.arc(ox,oy,len,ang-half,ang+half); lx.closePath(); lx.clip();
+  const g=lx.createRadialGradient(ox,oy,4,ox,oy,len); g.addColorStop(0,'rgba(255,255,255,0.95)'); g.addColorStop(0.6,'rgba(255,255,255,0.5)'); g.addColorStop(1,'rgba(255,255,255,0)'); lx.fillStyle=g; lx.fillRect(ox-len,oy-len,len*2,len*2); lx.restore(); }
+function glow(x,y,r,col){ const g=ctx.createRadialGradient(x,y,2,x,y,r); g.addColorStop(0,col); g.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle=g; ctx.fillRect(x-r,y-r,r*2,r*2); }
+
+function drawScene(){ if(!scene) return; const fy=scene.floorY; let c=Math.round(cam); if(shake>0.1) c+=Math.round((Math.random()*2-1)*shake);
+  if(scene.kind==='apartment') bgApartment(c,fy);
+  else if(scene.kind==='hotel') bgHotel(c,fy);
+  else bgBallroom(c,fy);
+
+  // objects markers
+  if(activeObj&&state==='play'){ const mx=Math.round(activeObj.x-c), my=(activeObj.door?116:activeObj.seal?112:128)+Math.sin(gameT*6)*2;
+    px(mx-3,my,6,2,'#e0c060'); px(mx-2,my+2,4,2,'#e0c060'); px(mx-1,my+4,2,2,'#e0c060'); }
+
+  if(scene.mateo!=null) drawMateo(Math.round(scene.mateo-c),fy, sceneId==='ballroom'&&flags.revealed);
+  drawDaniel(Math.round(player.x-c),fy,player.facing,player.walk);
+  if(creature.active&&creature.vis>0.02) drawCreature(Math.round(creature.x-c),fy,creature.vis);
+
+  // lighting
+  lightPass(c,fy);
+
+  if(inspectArt) drawCloseup(inspectArt);
+}
+
+function lightPass(c,fy){
+  lx.clearRect(0,0,VW,VH); lx.globalCompositeOperation='source-over';
+  let baseDark = scene.kind==='apartment'?Math.max(0.12,0.95-flash*0.84): scene.kind==='ballroom'?0.78:0.93;
+  lx.fillStyle='rgba(3,2,6,'+baseDark+')'; lx.fillRect(0,0,VW,VH);
+  lx.globalCompositeOperation='destination-out';
+  const pgx=Math.round(player.x-c), pgy=fy-14;
+  if(scene.kind==='apartment'){ const ang=player.facing>0?0.08:Math.PI-0.08; carveCone(pgx+player.facing*4,pgy,ang,104,0.46); carve(pgx,pgy,20,0.7); carve(276-c,fy-30,42*lampFlick,0.9); carve(128-c,70,42,0.5); }
+  else if(scene.kind==='hotel'){ carve(scene.mateo+14-c,fy-30,76*lampFlick,0.97); carve(pgx,pgy,26,0.7); }
+  else { carve(280-c,90,90,0.55); carve(pgx,pgy,30,0.6); if(flags.revealed) carve(scene.mateo+14-c,fy-30,40,0.5); }
+  lx.globalCompositeOperation='source-over'; ctx.drawImage(lc,0,0);
+
+  ctx.save(); ctx.globalCompositeOperation='lighter';
+  if(scene.kind==='apartment'){ const ang=player.facing>0?0.08:Math.PI-0.08; ctx.save(); ctx.beginPath(); ctx.moveTo(pgx+player.facing*4,pgy); ctx.arc(pgx+player.facing*4,pgy,104,ang-0.46,ang+0.46); ctx.closePath(); ctx.clip();
+      const wg=ctx.createRadialGradient(pgx,pgy,4,pgx,pgy,104); wg.addColorStop(0,'rgba(255,226,160,0.16)'); wg.addColorStop(1,'rgba(255,226,160,0)'); ctx.fillStyle=wg; ctx.fillRect(pgx-104,pgy-104,208,208); ctx.restore();
+      glow(276-c,fy-30,46,'rgba(255,196,110,0.16)'); }
+  else if(scene.kind==='hotel'){ glow(scene.mateo+14-c,fy-30,84,'rgba(255,190,100,'+(0.2*lampFlick)+')'); if(!flags['seal'+(sceneId==='lobby'?1:2)+'done']) glow(600-c,fy-30,34,'rgba(200,40,40,'+(0.12+0.06*Math.sin(smokeT*4))+')'); }
+  else { glow(280-c,90,80,'rgba(120,150,210,0.12)'); }
+  ctx.restore();
+
+  if(flash>0.01){ ctx.fillStyle='rgba(150,180,235,'+(flash*0.26)+')'; ctx.fillRect(0,0,VW,VH); }
+
+  if(scene.sanity){ const danger=1-cord; if(danger>0.25){ const d=(danger-0.25)/0.75;
+    ctx.fillStyle='rgba(70,20,90,'+(d*0.3)+')'; ctx.fillRect(0,0,VW,VH);
+    ctx.globalAlpha=d*0.5; for(let y=(Math.floor(gameT*60)%4);y<VH;y+=4){ ctx.fillStyle='rgba(0,0,0,0.25)'; ctx.fillRect(0,y,VW,1); } ctx.globalAlpha=1;
+    if(Math.random()<d*0.4){ ctx.fillStyle='rgba(200,40,40,'+(d*0.22)+')'; ctx.fillRect(0,0,VW,VH); } } }
+
+  const dn=scene.sanity?(1-cord):0;
+  const vg=ctx.createRadialGradient(VW/2,VH/2,VH*0.32,VW/2,VH/2,VH*(0.95-dn*0.3));
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,'+(0.6+dn*0.3)+')'); ctx.fillStyle=vg; ctx.fillRect(0,0,VW,VH);
+
+  // dust
+  ctx.save(); ctx.globalCompositeOperation='lighter';
+  const lampX = scene.kind==='hotel'?scene.mateo+14-c: scene.kind==='apartment'?276-c:280-c;
+  const lampY = scene.kind==='ballroom'?90:fy-30, lampRr= scene.kind==='hotel'?76:scene.kind==='ballroom'?80:42;
+  for(const m of motes){ const sx=m.x-c,sy=m.y; if(Math.hypot(sx-lampX,sy-lampY)<lampRr){ ctx.fillStyle='rgba(255,224,170,0.45)'; ctx.fillRect(Math.round(sx),Math.round(sy),1,1); } }
+  ctx.restore();
+}
+
+// ---- backgrounds ----
+function bgApartment(c,fy){ px(0,0,VW,fy,'#2c302b'); px(0,0,VW,38,'#202420');
+  for(let x=-c%26;x<VW;x+=26) px(x,38,2,fy-38,'#333a32');
+  drawWindow(94-c,26); 
+  // maps+threads
+  ctx.strokeStyle='#7a2020'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(200-c,56); ctx.lineTo(216-c,60); ctx.lineTo(206-c,74); ctx.stroke();
+  for(const p of [[196,52],[212,56],[202,70]]) { px(p[0]-c,p[1],10,8,'#b6ac8a'); }
+  px(0,fy,VW,VH-fy,'#2a2620'); for(let x=-c%16;x<VW;x+=16) px(x,fy,1,VH-fy,'#201b15');
+  // furniture
+  px(40-c,fy-22,84,22,'#2e2940'); px(40-c,fy-34,84,14,'#37304c'); // couch
+  px(132-c,fy-14,52,4,'#433424'); px(150-c,fy-18,5,4,'#bcb1a2'); // table+cup
+  px(188-c,38,40,fy-38,'#241b14'); const cols=['#523434','#344452','#52482c','#34523a']; for(let r=0;r<5;r++)for(let b=0;b<6;b++) px(191-c+b*6,50+r*24,5,18,cols[(r+b)%4]); // shelf
+  drawDesk(252-c,fy);
+  px(338-c,fy-16,22,4,'#463626'); px(342-c,fy-32,14,16,'#56432e'); px(344-c,fy-30,10,12,'#b9b3a4'); // photo
+  // nightingale
+  if(!inv.nightingale){ px(404-c-6,fy-40,40,4,'#33281c'); px(410-c,fy-50,18,10,'#6a4a2a'); px(416-c,fy-56,5,5,'#caa86a'); }
+  // door
+  px(516-c,fy-66,40,66,'#221a12'); px(520-c,fy-62,32,62,'#382818'); px(546-c,fy-34,3,3,'#caa860'); }
+
+function bgHotel(c,fy){ px(0,0,VW,fy,'#241f26'); px(0,0,VW,34,'#1a161f');
+  for(let x=-c%30;x<VW;x+=30){ px(x,34,1,fy-34,'#2c2730'); }
+  for(const sx of [120,330,520]){ const x=sx-c; ctx.fillStyle='#181420'; ctx.fillRect(x,40,14,28); }
+  // columns + stairs
+  for(const sx of [20,250,560]){ const x=sx-c; px(x,34,16,fy-34,'#2a2530'); px(x,34,4,fy-34,'#332e3a'); }
+  for(let i=0;i<7;i++) px(380-c+i*5,72+i*12,56-i*5,12,'#1e1a22');
+  px(300-c,0,2,30,'#1a1620'); ctx.fillStyle='#22202a'; ctx.beginPath(); ctx.ellipse(301-c,34,18,6,0,0,7); ctx.fill();
+  px(0,fy,VW,VH-fy,'#221e22'); px(250-c,fy+4,180,VH,'#4a1c20');
+  // reception (lobby) / shelves (service)
+  if(sceneId==='lobby'){ px(270-c,fy-26,76,26,'#3a2c1e'); px(270-c,fy-30,76,5,'#4a3826'); px(320-c,fy-33,12,4,'#cfc9bb'); px(280-c,fy-58,52,18,'#241a12'); }
+  else { px(256-c,fy-30,40,30,'#2a2018'); px(258-c,fy-28,36,5,'#3a2e1c'); // safe
+    px(110-c,fy-22,20,12,'#2e3640'); px(112-c,fy-20,16,2,'#4a5560'); // radio
+    px(196-c,fy-14,14,8,'#cabf9a'); } // note
+  // luggage
+  px(158-c,fy-16,18,16,'#3a2a22');
+  // totem (left)
+  const tx=(sceneId==='lobby'?34:48)-c; const done=sceneId==='lobby'?flags.totem:flags.totem2;
+  if(!done){ const p=0.5+0.5*Math.sin(smokeT*4); px(tx+2,fy-18,10,18,'#2a2420'); px(tx+4,fy-16,2,12,'#b0a890'); px(tx+6,fy-12,2,2,'rgba(220,40,40,'+(0.6+0.4*p)+')'); }
+  else px(tx,fy-3,16,3,'#141014');
+  // seal (right)
+  drawSeal((sceneId==='lobby'?584:566)-c,fy, sceneId==='lobby'?flags.seal1done:flags.seal2done); }
+
+function bgBallroom(c,fy){ px(0,0,VW,fy,'#10131a'); px(0,0,VW,30,'#0a0c12');
+  // broken glass ceiling + moonbeam
+  ctx.fillStyle='#8aa0d8'; ctx.globalAlpha=0.07; ctx.beginPath(); ctx.moveTo(255-c,30); ctx.lineTo(335-c,30); ctx.lineTo(320-c,fy); ctx.lineTo(245-c,fy); ctx.fill(); ctx.globalAlpha=1;
+  for(const sx of [40,300,560]){ const x=sx-c; px(x,30,18,fy-30,'#141821'); px(x,30,4,fy-30,'#1c2230'); }
+  px(0,fy,VW,VH-fy,'#0c0e14'); px(120-c,fy+2,260,VH,'#11151c');
+  // altar center-left
+  px(212-c,fy-22,52,22,'#2b2d33'); ctx.fillStyle='#3a3d45'; ctx.fillRect(212-c,fy-26,52,5);
+  if(!inv.crank){ px(230-c,fy-34,5,8,'#caa860'); } // bronze crank
+  px(218-c,fy-30,12,10,'#3f5e5a'); // Elena's backpack
+  // candelabra hints
+  for(const sx of [180,360]){ const x=sx-c; px(x,fy-30,2,30,'#1a1620'); } }
+
+function drawWindow(x,y){ px(x-4,y-4,80,90,'#3a3346'); const fl=flash>0.3; px(x,y,72,82,fl?'#9fb2e2':'#16203a'); px(x,y+54,72,28,fl?'#b4c4ec':'#1e2c4a');
+  px(x+35,y,2,82,'#3a3346'); px(x,y+40,72,2,'#3a3346'); if(fl){ ctx.strokeStyle='rgba(235,242,255,0.9)'; ctx.beginPath(); ctx.moveTo(x+30,y+4); ctx.lineTo(x+24,y+30); ctx.lineTo(x+30,y+54); ctx.stroke(); } }
+function drawDesk(x,fy){ px(x+44,fy-44,3,18,'#262630'); px(x+40,fy-48,12,5,'#363642'); px(x,fy-20,64,6,'#56432e'); px(x,fy-14,64,14,'#463626');
+  px(x+6,fy-24,24,5,'#cabf9a'); px(x+38,fy-24,18,5,'#2a2a30'); px(x+45,fy-23,2,3,'#a02828'); }
+function drawSeal(x,fy,broken){ const top=fy-72; px(x-4,top-4,42,76,'#2a2018'); px(x,top,34,72,'#0a0810');
+  if(!broken){ for(let i=0;i<5;i++){ const yy=top+8+i*13+Math.sin(smokeT*2+i)*3; ctx.fillStyle='rgba(8,6,12,0.85)'; ctx.beginPath(); ctx.ellipse(x+13+Math.sin(smokeT*1.5+i*2)*4,yy,12,8,0,0,7); ctx.fill(); }
+    const p=0.5+0.5*Math.sin(smokeT*5); ctx.strokeStyle='rgba(220,40,40,'+(0.5+0.5*p)+')'; const rune=(rx,ry)=>{ ctx.beginPath(); ctx.moveTo(x+rx,top+ry); ctx.lineTo(x+rx+6,top+ry+4); ctx.lineTo(x+rx,top+ry+8); ctx.stroke(); }; rune(8,14); rune(18,30); rune(10,46); }
+  else { px(x+6,top+10,22,58,'#16121c'); } }
+function drawMateo(x,fy,revealed){ px(x-7,fy-34,14,34,'#241f2a'); px(x-2,fy-34,4,34,'#2c2632');
+  if(revealed){ px(x-3,fy-44,7,10,'#0a0a10'); px(x-2,fy-41,1,1,'#c02828'); px(x+1,fy-41,1,1,'#c02828'); }
+  else { px(x-3,fy-44,7,10,'#b39a82'); px(x-2,fy-41,1,1,'#3a2a20'); px(x+1,fy-41,1,1,'#3a2a20'); }
+  px(x-6,fy-47,12,4,'#15110f'); px(x-4,fy-53,8,7,'#15110f');
+  px(x+6,fy-30,3,8,'#241f2a'); px(x+10,fy-34,6,9,'#3a2e1a'); px(x+11,fy-33,4,7, revealed?'#c02828':'#ffcf8a'); }
+function drawDaniel(x,fy,facing,walk){ const f=Math.floor(walk)%2; const skin='#c39a78',coat='#2b2f3b',coatd='#20232e',hair='#15110f',legs='#1c2029',shoe='#0e1014';
+  if(f===0){ px(x-4,fy-8,3,8,legs); px(x+1,fy-8,3,8,legs); } else { px(x-5,fy-8,3,8,legs); px(x+2,fy-8,3,8,legs); }
+  px(x-4,fy-2,3,2,shoe); px(x+1,fy-2,3,2,shoe);
+  px(x-5,fy-22,11,14,coat); px(facing>0?x+1:x-5,fy-22,5,14,coatd); px(x-5,fy-9,11,2,coatd);
+  if(scene&&scene.kind==='apartment') px(facing>0?x+7:x-9,fy-16,2,2,'#c8c0a8');
+  px(x-3,fy-28,7,6,skin); px(x-4,fy-30,9,3,hair); px(facing>0?x+2:x-2,fy-26,1,1,'#1a1614'); }
+function drawCreature(x,fy,vis){ ctx.save(); ctx.globalAlpha=Math.min(1,vis); ctx.fillStyle='#06070b';
+  ctx.fillRect(x-4,fy-44,9,44); ctx.beginPath(); ctx.ellipse(x,fy-48,5,7,0,0,7); ctx.fill();
+  ctx.strokeStyle='#06070b'; ctx.lineWidth=3; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(x-3,fy-38); ctx.lineTo(x-12,fy-20); ctx.lineTo(x-14,fy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x+4,fy-38); ctx.lineTo(x+13,fy-18); ctx.lineTo(x+11,fy+2); ctx.stroke(); ctx.restore(); }
+
+function drawCloseup(kind){ ctx.fillStyle='rgba(3,2,6,0.76)'; ctx.fillRect(0,0,VW,VH);
+  const cx=VW/2,py=44,pw=152,ph=92,x0=cx-pw/2; px(x0-3,py-3,pw+6,ph+6,'#2a2438'); px(x0,py,pw,ph,'#120f1a'); ctx.save(); ctx.translate(x0,py);
+  if(kind==='desk'){ px(16,18,68,52,'#cabf9a'); ctx.strokeStyle='#a83030'; ctx.beginPath(); ctx.moveTo(26,60); ctx.lineTo(40,46); ctx.lineTo(74,30); ctx.stroke();
+    px(96,38,38,16,'#2a2a30'); px(112,45,4,4,'#c83030'); }
+  else if(kind==='polaroid'){ px(34,14,82,68,'#cfc9bb'); px(40,20,70,46,'#3a3a44'); ctx.fillStyle='#1c2430'; ctx.fillRect(86,40,12,24); ctx.fillRect(88,32,8,8); px(89,46,10,4,'#15110f');
+    ctx.fillStyle='#101620'; ctx.beginPath(); ctx.moveTo(52,30); ctx.lineTo(58,48); ctx.lineTo(50,46); ctx.lineTo(56,60); ctx.lineTo(46,54); ctx.closePath(); ctx.fill(); ctx.fillStyle='#5a564a'; ctx.font='8px monospace'; ctx.fillText('1985',46,77); }
+  else if(kind==='letter'){ px(28,16,96,68,'#cfc6b0'); ctx.fillStyle='#7a6f58'; for(let i=0;i<7;i++) ctx.fillRect(38,26+i*7,76,1); ctx.fillStyle='#8a2020'; ctx.fillRect(40,72,30,3); }
+  ctx.restore(); }
+
+// =================== LOOP & FLOW ===================
+function frame(t){ if(!lastT) lastT=t; let dt=(t-lastT)/1000; lastT=t; if(dt>0.05) dt=0.05;
+  if(state==='play'||state==='dialogue'||state==='card') update(dt);
+  if(state!=='title') drawScene(); requestAnimationFrame(frame); }
+
+function newGame(){ initAudio(); if(actx&&actx.state==='suspended') actx.resume();
+  for(const k in flags) delete flags[k]; for(const k in inv) inv[k]=false;
+  document.querySelectorAll('.item').forEach(i=>i.classList.remove('have')); refreshInv();
+  el('title').classList.add('hidden'); el('fail').classList.add('hidden'); el('endscr').classList.add('hidden');
+  enter('prologue'); }
+function retryChapter(){ el('fail').classList.add('hidden');
+  // reset volatile chapter flags but keep inventory/progress
+  cord=1; creature.active=false; enter(restartScene); }
+el('play-btn').addEventListener('click',newGame);
+el('retry-btn').addEventListener('click',retryChapter);
+el('end-btn').addEventListener('click',()=>{ el('endscr').classList.add('hidden'); el('title').classList.remove('hidden'); state='title'; });
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
