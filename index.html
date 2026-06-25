@@ -19,6 +19,10 @@
   #cordlabel{color:#b8ae98;font-size:clamp(11px,2.2vw,17px);letter-spacing:1px;text-shadow:1px 1px 0 #000;}
   #cordbar{width:clamp(110px,30vw,190px);height:8px;border:1px solid #3a3d46;background:#12131a;}
   #cordfill{height:100%;width:100%;background:#6f9a3a;transition:width .08s linear;}
+  #stamwrap{display:flex;flex-direction:column;gap:3px;}
+  #stamlabel{color:#9aa6b8;font-size:clamp(11px,2.2vw,17px);letter-spacing:1px;text-shadow:1px 1px 0 #000;}
+  #stambar{width:clamp(110px,30vw,190px);height:8px;border:1px solid #3a3d46;background:#12131a;}
+  #stamfill{height:100%;width:100%;background:#4a90c0;transition:width .08s linear;}
   #ruise{color:#7fb0d0;font-size:clamp(11px,2vw,15px);text-shadow:1px 1px 0 #000;display:none;}
   #ruise.cd{color:#5a5560;}
   #inv{display:flex;gap:6px;margin-top:2px;flex-wrap:wrap;}
@@ -55,7 +59,7 @@
 
   #touch{position:absolute;inset:0;z-index:6;pointer-events:none;display:none;}
   .tbtn{position:absolute;bottom:4%;width:13%;aspect-ratio:1;border-radius:50%;pointer-events:auto;background:rgba(36,32,48,.35);border:2px solid rgba(150,140,170,.4);color:#cfc7bb;font-family:'VT323',monospace;font-size:clamp(16px,4.2vw,28px);display:flex;align-items:center;justify-content:center;}
-  #t-left{left:3%;}#t-right{left:18%;}#t-ruise{right:18%;background:rgba(40,70,110,.35);border-color:rgba(90,150,210,.5);}#t-act{right:3%;background:rgba(120,30,30,.35);border-color:rgba(200,70,70,.5);}
+  #t-left{left:3%;}#t-right{left:18%;}#t-look{left:43%;background:rgba(120,100,40,.35);border-color:rgba(220,190,100,.5);}#t-run{left:10.5%;bottom:20%;background:rgba(70,130,80,.35);border-color:rgba(130,200,140,.5);}#t-ruise{right:18%;background:rgba(40,70,110,.35);border-color:rgba(90,150,210,.5);}#t-act{right:3%;background:rgba(120,30,30,.35);border-color:rgba(200,70,70,.5);}
   .tbtn:active{background:rgba(200,70,70,.4);}
 </style>
 </head>
@@ -66,6 +70,7 @@
   <div id="hud">
     <div id="left-hud">
       <div id="cordwrap"><div id="cordlabel">CORDURA</div><div id="cordbar"><div id="cordfill"></div></div></div>
+      <div id="stamwrap"><div id="stamlabel">ENERGÍA</div><div id="stambar"><div id="stamfill"></div></div></div>
       <div id="ruise">Ruiseñor [Q] listo</div>
       <div id="inv">
         <span class="item" data-it="nightingale">Ruiseñor</span>
@@ -89,6 +94,8 @@
   <div id="touch">
     <button id="t-left" class="tbtn">◀</button>
     <button id="t-right" class="tbtn">▶</button>
+    <button id="t-look" class="tbtn">↑</button>
+    <button id="t-run" class="tbtn">»</button>
     <button id="t-ruise" class="tbtn">♪</button>
     <button id="t-act" class="tbtn">E</button>
   </div>
@@ -98,7 +105,7 @@
   <div id="title" class="screen">
     <div class="title">EL ÚLTIMO<br><span class="red">HUÉSPED</span></div>
     <div class="subtitle">No te alejes de la luz… aunque la sostenga quien no debes.</div>
-    <div class="controls-note">← → mover · E / ↑ examinar · Q ruiseñor<br>(en móvil usa los botones)</div>
+    <div class="controls-note">← → mover · E examinar · Q ruiseñor<br>W mirar arriba · Shift correr<br>(en móvil usa los botones)</div>
     <button id="play-btn" class="pbtn">Empezar</button>
   </div>
 
@@ -123,13 +130,15 @@ const lc=document.createElement('canvas'); lc.width=384; lc.height=216; const lx
 const VW=384, VH=216;
 const el=id=>document.getElementById(id);
 const elObj=el('obj'), elChap=el('chap'), elDia=el('dialogue'), elSpk=el('dia-speaker'), elTxt=el('dia-text'),
-      elHint=el('hint'), elToast=el('toast'), elCordW=el('cordwrap'), elCordF=el('cordfill'), elRuise=el('ruise');
+      elHint=el('hint'), elToast=el('toast'), elCordW=el('cordwrap'), elCordF=el('cordfill'), elRuise=el('ruise'),
+      elStamF=el('stamfill');
 
 let state='title', lastT=0, gameT=0;
 const keys={}, flags={};
 const inv={nightingale:false,nightingale_fixed:false,crank:false,kerosene:false,matches:false};
 let cam=0, inspectArt=null, toastT=0, shake=0;
 let cord=1, songStable=0, songCD=0, lampFlick=1;
+let stamina=1, running=false, staminaExhausted=false;
 let sceneId=null, scene=null, restartScene='prologue';
 const player={x:70,facing:1,walk:0,moving:false};
 const creature={active:false,x:0,vis:0};
@@ -172,7 +181,7 @@ function useRuise(){ if(state!=='play'||!scene.sanity) return; if(!inv.nightinga
 const isTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
 if(isTouch){ el('touch').style.display='block';
   const hold=(id,key)=>{const b=el(id); b.addEventListener('touchstart',e=>{keys[key]=true;e.preventDefault();},{passive:false}); b.addEventListener('touchend',e=>{keys[key]=false;e.preventDefault();},{passive:false});};
-  hold('t-left','arrowleft'); hold('t-right','arrowright');
+  hold('t-left','arrowleft'); hold('t-right','arrowright'); hold('t-look','w'); hold('t-run','shift');
   el('t-act').addEventListener('touchstart',e=>{tryInteract();e.preventDefault();},{passive:false});
   el('t-ruise').addEventListener('touchstart',e=>{useRuise();e.preventDefault();},{passive:false}); }
 
@@ -211,7 +220,7 @@ const FLY=182; // default floor
 function ngText(){ return inv.nightingale_fixed?'reparado, listo para cantar':'roto, le falta la manivela'; }
 
 const scenes={
-  prologue:{ chap:'Prólogo — El apartamento de Elena', w:560, floorY:178, kind:'apartment', rain:true, mateo:null, sanity:false,
+  prologue:{ chap:'Prólogo — El apartamento de Elena', w:760, floorY:178, kind:'apartment', rain:true, mateo:null, sanity:false,
     intro:[ TH("El apartamento de Elena. Vacío. La tormenta golpea los cristales."), SY("Busca alguna pista de dónde está tu hermana. (3)") ],
     obj:'Registra el apartamento (0/3)',
     objects:[
@@ -222,9 +231,11 @@ const scenes={
         E("Voy a romper el pacto. No me busques. Te quiero."), D("…El Hotel Bellavista. Elena, ¿qué hiciste?") ],onEnd:()=>clue('tape')},
       {id:'photo',x:352,range:24,seq:()=>[ D("Una foto: papá, mamá… y detrás, ese hotel. ¿Qué hicieron ahí?") ],onEnd:()=>clue('photo')},
       {id:'night',x:418,range:24,seq:()=>[ D("El ruiseñor de madera que talló papá. Roto: le falta la manivela de bronce."), D("\"Mientras el ruiseñor cante, las sombras no pueden tocarte.\" Lo guardo.") ],onEnd:()=>{ give('nightingale','Ruiseñor de Madera (roto)'); clue('night'); }},
-      {id:'door',x:520,range:22,door:true,seq:()=>flags.clues>=3?[D("Ya sé a dónde fuiste. Voy para allá, Elena.")]:[D("Aún no. Debo registrar el apartamento.")],onEnd:()=>{ if(flags.clues>=3) go('lobby'); }},
+      {id:'notebook',x:470,range:22,seq:()=>[ D("Un cuaderno de Elena, lleno de notas a mano: 'Bellavista, inaugurado en 1962. Cada década, un huésped desaparece sin dejar rastro.'"), D("'El pueblo cobra del turismo… y mira a otro lado.'"), TH("(¿Cuántos antes que ella, Elena?)") ]},
+      {id:'door',x:700,range:22,door:true,seq:()=>flags.clues>=3?[D("Ya sé a dónde fuiste. Voy para allá, Elena.")]:[D("Aún no. Debo registrar el apartamento.")],onEnd:()=>{ if(flags.clues>=3) go('lobby'); }},
     ]},
-  lobby:{ chap:'Acto I — El Vestíbulo', w:640, floorY:182, kind:'hotel', mateo:340, sanity:true,
+  lobby:{ chap:'Acto I — El Vestíbulo', w:860, floorY:182, kind:'hotel', mateo:340, lampX2:604, sanity:true,
+    totemX:46, totemFlag:'totem', sealX:800, sealN:1,
     intro:[ M("Pasa, muchacho. Este viejo hotel muerde a quien se demora en la oscuridad."),
       M("Cerca de mi lámpara nada puede tocarte. Lejos de la luz… la cabeza juega."),
       D("¿Por qué me ayudas?"), M("Porque a una muchacha como tu hermana no se la deja sola aquí."),
@@ -233,10 +244,31 @@ const scenes={
     objects:[
       {id:'mateo',x:340,range:24,seq:()=>flags.totem?[M("Rompe ese tótem y el camino se abrirá.")]:[M("Quédate cerca, la luz es lo único honesto aquí.")]},
       {id:'polaroid',x:296,range:22,art:'polaroid',seq:()=>{flags.polaroid=true;return[ D("Una Polaroid: 1985. El recepcionista es idéntico a Mateo. Idéntico."), D("Y detrás, en la pared, una sombra con garras."), M("Mi padre trabajó aquí. Un aire de familia. Y eso es humedad en el revelado."), TH("(El mismo lunar. La misma cara. No es un aire de familia.)") ];}},
-      {id:'totem',x:46,range:24,seq:()=>flags.totem?[D("Solo ceniza y olor a quemado.")]:[ D("Huesos y pelo atados con hilo rojo. Late como un corazón."), SY("Lo destrozas. El hilo se deshace.") ],onEnd:()=>{ if(!flags.totem) breakSeal(1,'Vuelve a la salida y cruza al ala este'); }},
-      {id:'seal',x:600,range:26,seal:1,seq:()=>flags.seal1done?[D("El umbral está libre."),M("Adelante. Yo te alumbro.")]:[ D("La salida: humo negro y runas rojas palpitantes."), M("Un Sello del Huésped. Destruye el tótem que lo alimenta, en algún rincón oscuro.") ],onEnd:()=>{ if(flags.seal1done) go('service'); else setObj('Destruye el tótem (rincón oscuro izquierdo)'); }},
+      {id:'guestbook',x:158,range:22,seq:()=>[ D("Un libro de huéspedes bajo el equipaje viejo. Página tras página de agradecimientos para 'el hombre de la lámpara'."), D("'Mateo nos salvó de la oscuridad.' 'Nunca conocí a alguien tan generoso con su luz.' Décadas distintas. La misma letra apretada en cada una."), TH("(Curioso. Sigo camino.)") ]},
+      {id:'stairs',x:460,range:22,stairs:'subir',seq:()=>[D("Una escalera de servicio sube hacia un altillo a oscuras.")],onEnd:()=>go('mezzanine')},
+      {id:'totem',x:46,range:24,seq:()=>{ if(flags.totem) return [D("Solo ceniza y olor a quemado.")];
+        if(!flags.glove) return [ D("Huesos y pelo atados con hilo rojo. Está al rojo vivo: no puedo tocarlo así."), TH("(Necesito algo para protegerme las manos. Tal vez arriba, en el altillo.)") ];
+        return [ D("Con el guante puesto, lo arranco sin quemarme."), SY("Lo destrozas. El hilo se deshace.") ]; },
+        onEnd:()=>{ if(!flags.totem && flags.glove) breakSeal(1,'Vuelve a la salida y cruza al pasillo de habitaciones'); }},
+      {id:'seal',x:800,range:26,seal:1,seq:()=>flags.seal1done?[D("El umbral está libre."),M("Adelante. Yo te alumbro.")]:[ D("La salida: humo negro y runas rojas palpitantes."), M("Un Sello del Huésped. Destruye el tótem que lo alimenta, en algún rincón oscuro.") ],onEnd:()=>{ if(flags.seal1done) go('hallway'); else setObj('Destruye el tótem (rincón oscuro izquierdo)'); }},
     ]},
-  service:{ chap:'Acto II — El ala de servicios', w:620, floorY:182, kind:'hotel', mateo:330, sanity:true,
+  hallway:{ chap:'Acto II — El Pasillo de Habitaciones', w:560, floorY:182, kind:'hotel', mateo:300, sanity:true,
+    totemX:46, totemFlag:'totem2', sealX:520, sealN:2,
+    intro:[ M("Las habitaciones de huéspedes. Algunos… se quedaron más tiempo del que planeaban."),
+      D("¿Por qué hay equipaje todavía en los pasillos?"), M("La gente deja cosas atrás cuando tiene prisa por irse. Sígueme, no te separes de la luz.") ],
+    obj:'Encuentra la salida del pasillo',
+    objects:[
+      {id:'mateo',x:300,range:24,seq:()=>flags.totem2?[M("Casi. El camino se abre justo delante.")]:[M("No te quedes mirando las puertas, muchacho. Sigue cerca.")]},
+      {id:'tag',x:200,range:22,seq:()=>[ D("Una etiqueta de equipaje, colgada en la puerta 12: 'R. Soto — Habitación 12 — 14/09/1988'. Nadie ha vuelto a abrir esa puerta."), TH("(¿Cuántas etiquetas más cuelgan de puertas que nadie abre?)") ]},
+      {id:'stairs',x:400,range:20,stairs:'bajar',seq:()=>[D("Una rejilla suelta en el suelo deja ver un conducto de lavandería.")],onEnd:()=>go('chute')},
+      {id:'totem',x:46,range:24,seq:()=>{ if(flags.totem2) return [D("Solo ceniza y olor a quemado.")];
+        if(!flags.shears) return [ D("Otro tótem, escondido bajo un carrito de limpieza. Atado con el mismo hilo rojo, demasiado fuerte para arrancarlo a mano."), TH("(Necesito algo con qué cortarlo.)") ];
+        return [ D("Cortas el hilo con las tijeras."), SY("Lo destrozas.") ]; },
+        onEnd:()=>{ if(!flags.totem2 && flags.shears) breakSeal(2,'Cruza al ala de servicios'); }},
+      {id:'seal',x:520,range:26,seal:2,seq:()=>flags.seal2done?[D("El paso está libre.")]:[ D("Otro sello de runas rojas."), M("Igual que antes. Destruye el tótem.") ],onEnd:()=>{ if(flags.seal2done) go('service'); else setObj('Destruye el tótem (rincón izquierdo)'); }},
+    ]},
+  service:{ chap:'Acto III — El ala de servicios', w:840, floorY:182, kind:'hotel', mateo:330, lampX2:599, sanity:true,
+    totemX:48, totemFlag:'totem3', sealX:800, sealN:3,
     intro:[ M("El ala de servicios. La oficina del gerente guarda secretos. Mantente cerca de mí."),
       SY("Encuentra el modo de abrir el ala interior. Y lo que necesitarás para lo que viene.") ],
     obj:'Explora el ala de servicios',
@@ -252,23 +284,97 @@ const scenes={
         SO("En 1995 ofrecimos nuestras vidas al hotel para que os dejara crecer lejos de aquí. Cada ciclo, reclama a un huésped."),
         SO("No vengáis nunca. Y si venís… el fuego es lo único que lo libera. Os queremos."),
         D("Queroseno. Y una caja de cerillas secas. Los guardo."), TH("Mamá. Papá. Por eso crecimos solos.") ];},onEnd:()=>{ if(flags.code){ give('kerosene','Lata de queroseno'); give('matches','Cerillas secas'); } }},
-      {id:'totem2',x:48,range:24,seq:()=>flags.totem2?[D("Ceniza.")]:[ D("Otro tótem. Late más fuerte que el anterior."), SY("Lo destruyes.") ],onEnd:()=>{ if(!flags.totem2) breakSeal(2,'Cruza al salón de baile'); }},
-      {id:'seal',x:582,range:26,seal:2,seq:()=>{ if(flags.seal2done){ if(!inv.kerosene){ return[ TH("(Algo me dice que aún me falta lo que guarda la caja fuerte… pero no puedo perder más tiempo.)"), D("Sigo adelante.") ]; } return[D("El sello cayó. El salón de baile espera.")]; }
-        return[ D("Otro sello de runas rojas. Necesito destruir su tótem."), M("Igual que antes, muchacho.") ]; },onEnd:()=>{ if(flags.seal2done) go('ballroom'); else setObj('Destruye el segundo tótem (rincón izquierdo)'); }},
+      {id:'registry',x:420,range:22,seq:()=>[ D("Un registro de personal, páginas amarillas: 1962… 1985… 1995. Nombres tachados, notas al margen."), D("'No preguntar por qué se van. Cobrar el sobre y callar.' La última entrada es del mismo año que la carta de mis padres."), TH("(Todos sabían. Y todos callaron.)") ]},
+      {id:'plaque',x:500,range:22,seq:()=>[ D("Un cartel enmarcado, deslucido: 'EMPLEADO DEL MES — MATEO — Su dedicación nunca falla.' La foto bajo el vidrio está tan desteñida que apenas se distingue su cara."), TH("(Lleva ahí colgado más tiempo del que debería.)") ]},
+      {id:'stairs',x:650,range:20,stairs:'subir',seq:()=>[D("Una escalera de mano lleva al desván sobre la oficina.")],onEnd:()=>go('attic')},
+      {id:'totem2',x:48,range:24,seq:()=>{ if(flags.totem3) return [D("Ceniza.")];
+        if(!flags.hammer) return [ D("Otro tótem. Late más fuerte que el anterior. Demasiado sólido para romperlo a mano."), TH("(Necesito algo contundente.)") ];
+        return [ D("Lo golpeas con el martillo."), SY("Lo destruyes.") ]; },
+        onEnd:()=>{ if(!flags.totem3 && flags.hammer) breakSeal(3,'Cruza a la biblioteca'); }},
+      {id:'seal',x:800,range:26,seal:3,seq:()=>{ if(flags.seal3done){ if(!inv.kerosene){ return[ TH("(Algo me dice que aún me falta lo que guarda la caja fuerte… pero no puedo perder más tiempo.)"), D("Sigo adelante.") ]; } return[D("El sello cayó. La biblioteca espera.")]; }
+        return[ D("Otro sello de runas rojas. Necesito destruir su tótem."), M("Igual que antes, muchacho.") ]; },onEnd:()=>{ if(flags.seal3done) go('library'); else setObj('Destruye el tótem (rincón izquierdo)'); }},
     ]},
-  ballroom:{ chap:'Acto III — El salón de baile', w:600, floorY:184, kind:'ballroom', mateo:430, sanity:false,
-    intro:[ SY("El salón de baile. Luz de luna por el techo de cristal roto. En el centro, un altar."), M("Casi en casa, muchacho. Ya casi.") ],
+  library:{ chap:'Acto IV — La Biblioteca', w:600, floorY:182, kind:'hotel', mateo:300, sanity:true,
+    totemX:46, totemFlag:'totem4', sealX:560, sealN:4,
+    intro:[ M("La biblioteca. Polvo y papel viejo. A veces el silencio aquí dice más que los gritos."),
+      D("¿Cuánto tiempo lleva este lugar cerrado?"), M("El suficiente. Vamos, busca la salida antes de que la tormenta empeore.") ],
+    obj:'Encuentra la salida de la biblioteca',
+    objects:[
+      {id:'mateo',x:300,range:24,seq:()=>[M("Nadie viene aquí a leer, Dani. Vienen a esconder cosas.")]},
+      {id:'newspaper',x:160,range:22,seq:()=>[ D("Recortes de periódico amarillentos, pegados en un tablón: 'Turista desaparece cerca de Bellavista' — 1972. 1981. 1990. 1999."), D("Mismas tres líneas. Solo cambia el nombre y el año."), TH("(El cuaderno de Elena tenía razón. Esto lleva pasando toda la vida.)") ]},
+      {id:'award',x:420,range:22,seq:()=>[ D("Una placa dorada, deslustrada: 'Premio Provincial a la Hospitalidad — Hotel Bellavista — 1990.' El mismo año que uno de los recortes."), TH("(Qué generosa hospitalidad.)") ]},
+      {id:'stairs',x:360,range:16,stairs:'subir',seq:()=>[D("Una escalerilla de madera sube a la galería de lectura.")],onEnd:()=>go('loft')},
+      {id:'totem',x:46,range:24,seq:()=>{ if(flags.totem4) return [D("Solo ceniza.")];
+        if(!flags.candle) return [ D("Un tótem disfrazado de sujetalibros, en el estante más alto. Las runas talladas no ceden al tacto."), TH("(Necesito fuego para debilitar el sello.)") ];
+        return [ D("Acercas la llama del cirio a las runas talladas."), SY("Lo destruyes.") ]; },
+        onEnd:()=>{ if(!flags.totem4 && flags.candle) breakSeal(4,'Cruza al sótano'); }},
+      {id:'seal',x:560,range:26,seal:4,seq:()=>flags.seal4done?[D("El paso está libre.")]:[ D("Otro sello de runas rojas."), M("Ya sabes qué hacer.") ],onEnd:()=>{ if(flags.seal4done) go('boiler'); else setObj('Destruye el tótem (rincón izquierdo)'); }},
+    ]},
+  boiler:{ chap:'Acto V — El Sótano', w:560, floorY:182, kind:'hotel', mateo:300, sanity:true,
+    totemX:46, totemFlag:'totem5', sealX:520, sealN:5,
+    intro:[ M("El sótano. La caldera que calienta lo que queda de este lugar."),
+      D("Hace más calor aquí abajo. Y huele a… ¿queroseno?"), M("Maquinaria vieja. No te alejes de la lámpara; aquí abajo la oscuridad es más vieja que el hotel mismo.") ],
+    obj:'Encuentra la salida del sótano',
+    objects:[
+      {id:'mateo',x:300,range:24,seq:()=>[M("Ya casi llegamos al salón. Resiste un poco más.")]},
+      {id:'furnacePlate',x:200,range:22,seq:()=>[ D("Una placa de hierro oxidado, atornillada a la base de la caldera: 'Esta llama no se apaga. Alimenta lo que duerme bajo cada sello.'"), TH("(Por eso laten los tótems. Todo viene de aquí abajo.)") ]},
+      {id:'stairs',x:400,range:20,stairs:'bajar',seq:()=>[D("Una escalera de mano baja a un nivel aún más profundo.")],onEnd:()=>go('subbasement')},
+      {id:'totem',x:46,range:24,seq:()=>{ if(flags.totem5) return [D("Ceniza, junto al fuego de la caldera.")];
+        if(!flags.tongs) return [ D("El último tótem, ardiendo en silencio junto a la caldera. Tocarlo así me quemaría las manos."), TH("(Necesito algo para sacarlo del fuego.)") ];
+        return [ D("Lo sacas del fuego con las tenazas."), SY("Lo destruyes.") ]; },
+        onEnd:()=>{ if(!flags.totem5 && flags.tongs) breakSeal(5,'Cruza al salón de baile'); }},
+      {id:'seal',x:520,range:26,seal:5,seq:()=>flags.seal5done?[D("El último sello cayó."),M("El salón de baile está justo delante.")]:[ D("El último sello, más oscuro que los anteriores."), M("Destrúyelo y estaremos casi en casa.") ],onEnd:()=>{ if(flags.seal5done) go('ballroom'); else setObj('Destruye el tótem (rincón izquierdo)'); }},
+    ]},
+  ballroom:{ chap:'Acto VI — El salón de baile', w:810, floorY:184, kind:'ballroom', mateo:610, sanity:false,
+    intro:[ SY("El salón de baile. Luz de luna por el techo de cristal roto. Al fondo, un altar."), M("Casi en casa, muchacho. Ya casi.") ],
     obj:'Acércate al altar',
     objects:[
-      {id:'altar',x:230,range:26,seq:()=>{ if(inv.crank||inv.nightingale_fixed) return[D("La mochila de Elena, vacía. Sobre el altar ya no queda nada más.")];
+      {id:'altar',x:410,range:26,seq:()=>{ if(inv.crank||inv.nightingale_fixed) return[D("La mochila de Elena, vacía. Sobre el altar ya no queda nada más.")];
         return[ D("La mochila de Elena. Y sobre el altar… ¡la manivela de bronce!"), SY("Tomas la manivela. Encaja en el ruiseñor con un clic."), D("El ruiseñor está completo. Si canta, las sombras no podrán tocarme.") ];},onEnd:()=>{ if(!inv.crank){ give('crank'); inv.nightingale_fixed=true; refreshInv(); setObj('Enfréntate a Mateo'); } }},
-      {id:'mateo',x:430,range:30,seq:()=> flags.revealed?[M("Toma la luz, muchacho. Quédate para siempre.")]:revealPages(), onEnd:()=>{ if(flags.revealed && !flags.finished){ flags.finished=true; finishGame(); } }},
+      {id:'plate',x:510,range:22,seq:()=>[ D("Una placa de bronce, casi cubierta de polvo, incrustada en el borde del altar."), D("'Aquí, en 1985, el primer huésped ofreció su lámpara a cambio de quedarse para siempre. El hotel nunca volvió a tener una sola noche vacía.'"), TH("(Mateo. Siempre fue Mateo.)") ]},
+      {id:'mateo',x:610,range:30,seq:()=> flags.revealed?[M("Toma la luz, muchacho. Quédate para siempre.")]:revealPages(), onEnd:()=>{ if(flags.revealed && !flags.finished){ flags.finished=true; finishGame(); } }},
+    ]},
+  mezzanine:{ chap:'El Altillo', w:240, floorY:182, kind:'hotel', mateo:null, sanity:false,
+    intro:[ SY("Subes la escalera de servicio. Un altillo lleno de cajas viejas.") ],
+    obj:'Busca algo útil',
+    objects:[
+      {id:'glove',x:120,range:22,seq:()=>flags.glove?[D("Ya tomé lo que servía aquí.")]:[ D("Un guante de cuero grueso, de un uniforme antiguo."), TH("Servirá para tocar el tótem sin quemarme.") ],onEnd:()=>{ if(!flags.glove){flags.glove=true; toast('Obtenido: Guante de cuero');} }},
+      {id:'down',x:200,range:22,stairs:'bajar',seq:()=>[D("Bajas de nuevo al vestíbulo.")],onEnd:()=>go('lobby')},
+    ]},
+  chute:{ chap:'El Conducto', w:240, floorY:182, kind:'hotel', mateo:null, sanity:false,
+    intro:[ SY("Te metes por la rejilla. Un conducto de lavandería en desuso.") ],
+    obj:'Busca algo útil',
+    objects:[
+      {id:'shears',x:120,range:22,seq:()=>flags.shears?[D("Ya tomé lo que servía aquí.")]:[ D("Unas tijeras de jardinero, oxidadas, olvidadas en un cesto."), TH("Servirán para cortar el hilo rojo.") ],onEnd:()=>{ if(!flags.shears){flags.shears=true; toast('Obtenido: Tijeras de jardinero');} }},
+      {id:'up',x:200,range:22,stairs:'subir',seq:()=>[D("Subes de nuevo al pasillo.")],onEnd:()=>go('hallway')},
+    ]},
+  attic:{ chap:'El Desván', w:240, floorY:182, kind:'hotel', mateo:null, sanity:false,
+    intro:[ SY("Subes por la escalera de mano. El desván sobre la oficina del gerente.") ],
+    obj:'Busca algo útil',
+    objects:[
+      {id:'hammer',x:120,range:22,seq:()=>flags.hammer?[D("Ya tomé lo que servía aquí.")]:[ D("Un martillo de mantenimiento, pesado, cubierto de polvo."), TH("Servirá para romper el tótem.") ],onEnd:()=>{ if(!flags.hammer){flags.hammer=true; toast('Obtenido: Martillo');} }},
+      {id:'down',x:200,range:22,stairs:'bajar',seq:()=>[D("Bajas de nuevo al ala de servicios.")],onEnd:()=>go('service')},
+    ]},
+  loft:{ chap:'La Galería', w:240, floorY:182, kind:'hotel', mateo:null, sanity:false,
+    intro:[ SY("Subes a la galería de lectura, entre estantes que llegan al techo.") ],
+    obj:'Busca algo útil',
+    objects:[
+      {id:'candle',x:120,range:22,seq:()=>flags.candle?[D("Ya tomé lo que servía aquí.")]:[ D("Un cirio a medio consumir, todavía encendido sobre un atril."), TH("Servirá para debilitar las runas del tótem.") ],onEnd:()=>{ if(!flags.candle){flags.candle=true; toast('Obtenido: Cirio');} }},
+      {id:'down',x:200,range:22,stairs:'bajar',seq:()=>[D("Bajas de nuevo a la biblioteca.")],onEnd:()=>go('library')},
+    ]},
+  subbasement:{ chap:'El Subsótano', w:240, floorY:182, kind:'hotel', mateo:null, sanity:false,
+    intro:[ SY("Bajas por la escalera de mano hacia un nivel aún más profundo.") ],
+    obj:'Busca algo útil',
+    objects:[
+      {id:'tongs',x:120,range:22,seq:()=>flags.tongs?[D("Ya tomé lo que servía aquí.")]:[ D("Unas tenazas de hierro, colgadas junto a una vieja forja."), TH("Servirán para sacar el tótem del fuego.") ],onEnd:()=>{ if(!flags.tongs){flags.tongs=true; toast('Obtenido: Tenazas de hierro');} }},
+      {id:'up',x:200,range:22,stairs:'subir',seq:()=>[D("Subes de nuevo al sótano.")],onEnd:()=>go('boiler')},
     ]},
 };
+const SUBAREAS=['mezzanine','chute','attic','loft','subbasement'];
 function clue(id){ if(flags['c_'+id]) return; flags['c_'+id]=true; flags.clues=(flags.clues||0)+1;
   setObj('Registra el apartamento ('+flags.clues+'/3)'); if(flags.clues>=3) setObj('Sal por la puerta'); }
 function breakSeal(n,nextObj){ flags['totem'+(n===1?'':n)]=true; flags['seal'+n+'done']=true; screech(); shake=4; setTimeout(sealBreak,400);
-  setObj(nextObj); creature.active=false; afterDia=()=>startDialogue([ M(n===1?"¡El sello ha caído! Te dije que confiaras en mí.":"Bien. El último tramo nos espera.") ]); }
+  setObj(nextObj); creature.active=false; afterDia=()=>startDialogue([ M(n===1?"¡El sello ha caído! Te dije que confiaras en mí.":n===5?"Bien. El último tramo nos espera.":"Sigamos. No queda mucho.") ]); }
 
 function revealPages(){
   flags.revealed=true;
@@ -304,8 +410,9 @@ function finishGame(){ // decide ending from inventory
 // ---------- scene flow ----------
 function go(id){ fadeTo(()=>enter(id)); }
 function enter(id){
-  sceneId=id; scene=scenes[id]; player.x= id==='prologue'?70: id==='ballroom'?70:300; player.facing= id==='lobby'||id==='service'?-1:1;
+  sceneId=id; scene=scenes[id]; player.x= id==='prologue'?70: id==='ballroom'?70: SUBAREAS.includes(id)?40:300; player.facing= ['lobby','service','hallway','library','boiler'].includes(id)?-1:1;
   cord=1; songStable=0; songCD=0; creature.active=false; creature.vis=0; cam=0; restartScene=id;
+  stamina=1; running=false; staminaExhausted=false;
   elChap.textContent=scene.chap; setObj(scene.obj);
   elCordW.style.display=scene.sanity?'flex':'none'; elRuise.style.display=scene.sanity?'block':'none';
   if(rainG) rainG.gain.value=(audioOn&&scene.rain)?0.06:0;
@@ -340,17 +447,27 @@ function update(dt){ gameT+=dt;
   if(state==='play'){
     let dir=0; if(keys['arrowleft']||keys['a']) dir-=1; if(keys['arrowright']||keys['d']) dir+=1;
     player.moving=dir!==0; if(dir!==0) player.facing=dir;
-    player.x+=dir*58*dt; player.x=Math.max(24,Math.min(scene.w-24,player.x));
-    player.walk=player.moving?player.walk+dt*10:0;
+
+    if(staminaExhausted&&stamina>0.3) staminaExhausted=false;
+    running = dir!==0 && keys['shift'] && stamina>0 && !staminaExhausted;
+    if(running){ stamina=Math.max(0,stamina-0.32*dt); if(stamina<=0) staminaExhausted=true; }
+    else stamina=Math.min(1,stamina+0.16*dt);
+    elStamF.style.width=(stamina*100)+'%'; elStamF.style.background=stamina>0.5?'#4a90c0':stamina>0.22?'#c89a30':'#c02828';
+
+    const speed=running?100:58;
+    player.x+=dir*speed*dt; player.x=Math.max(24,Math.min(scene.w-24,player.x));
+    player.walk=player.moving?player.walk+dt*(running?16:10):0;
 
     if(scene.sanity){
-      const dl=Math.abs(player.x-scene.mateo); const inLight=dl<76*0.9;
+      const dl=Math.abs(player.x-scene.mateo);
+      const dl2=scene.lampX2!=null?Math.abs(player.x-scene.lampX2):Infinity;
+      const inLight=dl<76*0.9 || dl2<78*0.9;
       if(songStable>0) cord=Math.min(1,cord+0.05*dt);
       else if(inLight) cord=Math.min(1,cord+0.26*dt);
-      else { const deep=Math.min(1,(dl-76*0.9)/130); cord=Math.max(0,cord-(0.06+0.085*deep)*dt); }
+      else { const deep=Math.min(1,Math.min(dl-76*0.9,dl2-78*0.9)/130); cord=Math.max(0,cord-(0.06+0.085*deep)*dt); }
       elCordF.style.width=(cord*100)+'%'; elCordF.style.background=cord>0.5?'#6f9a3a':cord>0.25?'#c89a30':'#c02828';
       if(cord<0.42&&!flags['warn'+sceneId]){ flags['warn'+sceneId]=true; startDialogue([TH("(Esas voces no son reales. Vuelve a la luz.)")]); }
-      if(cord<0.26&&!inLight&&!creature.active&&!flags['seal'+(sceneId==='lobby'?1:2)+'done']) spawnCreature();
+      if(cord<0.26&&!inLight&&!creature.active&&!flags['seal'+scene.sealN+'done']) spawnCreature();
       if(creature.active){ creature.x+=Math.sign(player.x-creature.x)*30*dt; creature.vis=Math.min(1,creature.vis+dt*2);
         if(inLight){ creature.vis-=dt*3; if(creature.vis<=0) creature.active=false; }
         if(Math.abs(player.x-creature.x)<11&&!inLight){ fail(); return; } }
@@ -360,7 +477,7 @@ function update(dt){ gameT+=dt;
 
     activeObj=null; let best=999;
     for(const o of scene.objects){ const dx=Math.abs(player.x-o.x); if(dx<o.range&&dx<best){best=dx;activeObj=o;} }
-    if(activeObj){ elHint.style.display='block'; elHint.textContent=activeObj.door?'▲ E / ↑ salir':activeObj.id==='mateo'?'▲ E / ↑ hablar':activeObj.seal&&!flags['seal'+activeObj.seal+'done']?'▲ E / ↑ examinar':'▲ E / ↑ examinar'; }
+    if(activeObj){ elHint.style.display='block'; elHint.textContent=activeObj.door?'▲ E / ↑ salir':activeObj.id==='mateo'?'▲ E / ↑ hablar':activeObj.stairs?'▲ E / ↑ '+activeObj.stairs:'▲ E / ↑ examinar'; }
     else elHint.style.display='none';
   }
   let target=Math.max(0,Math.min(scene.w-VW, player.x-VW/2)); cam+=(target-cam)*Math.min(1,dt*8);
@@ -407,17 +524,20 @@ function lightPass(c,fy){
   lx.fillStyle='rgba(3,2,6,'+baseDark+')'; lx.fillRect(0,0,VW,VH);
   lx.globalCompositeOperation='destination-out';
   const pgx=Math.round(player.x-c), pgy=fy-14;
-  if(scene.kind==='apartment'){ const ang=player.facing>0?0.08:Math.PI-0.08; carveCone(pgx+player.facing*4,pgy,ang,104,0.46); carve(pgx,pgy,20,0.7); carve(276-c,fy-30,42*lampFlick,0.9); carve(128-c,70,42,0.5); }
-  else if(scene.kind==='hotel'){ carve(scene.mateo+14-c,fy-30,76*lampFlick,0.97); carve(pgx,pgy,26,0.7); }
-  else { carve(280-c,90,90,0.55); carve(pgx,pgy,30,0.6); if(flags.revealed) carve(scene.mateo+14-c,fy-30,40,0.5); }
+  const lookingUp = state==='play' && scene.kind==='apartment' && (keys['w']||keys['arrowdown']);
+  const apAng = lookingUp ? -Math.PI/2 : (player.facing>0?0.08:Math.PI-0.08);
+  const apHalf = lookingUp ? 0.5 : 0.46;
+  if(scene.kind==='apartment'){ carveCone(pgx+player.facing*4,pgy,apAng,104,apHalf); carve(pgx,pgy,20,0.7); carve(276-c,fy-30,42*lampFlick,0.9); carve(128-c,70,42,0.5); }
+  else if(scene.kind==='ballroom'){ carve(460-c,90,90,0.55); carve(pgx,pgy,30,0.6); if(flags.revealed) carve(scene.mateo+14-c,fy-30,40,0.5); }
+  else { carve(scene.mateo+14-c,fy-30,76*lampFlick,0.97); carve(pgx,pgy,26,0.7); if(scene.lampX2!=null) carve(scene.lampX2-c,fy-30,78*lampFlick,0.85); }
   lx.globalCompositeOperation='source-over'; ctx.drawImage(lc,0,0);
 
   ctx.save(); ctx.globalCompositeOperation='lighter';
-  if(scene.kind==='apartment'){ const ang=player.facing>0?0.08:Math.PI-0.08; ctx.save(); ctx.beginPath(); ctx.moveTo(pgx+player.facing*4,pgy); ctx.arc(pgx+player.facing*4,pgy,104,ang-0.46,ang+0.46); ctx.closePath(); ctx.clip();
+  if(scene.kind==='apartment'){ ctx.save(); ctx.beginPath(); ctx.moveTo(pgx+player.facing*4,pgy); ctx.arc(pgx+player.facing*4,pgy,104,apAng-apHalf,apAng+apHalf); ctx.closePath(); ctx.clip();
       const wg=ctx.createRadialGradient(pgx,pgy,4,pgx,pgy,104); wg.addColorStop(0,'rgba(255,226,160,0.16)'); wg.addColorStop(1,'rgba(255,226,160,0)'); ctx.fillStyle=wg; ctx.fillRect(pgx-104,pgy-104,208,208); ctx.restore();
       glow(276-c,fy-30,46,'rgba(255,196,110,0.16)'); }
-  else if(scene.kind==='hotel'){ glow(scene.mateo+14-c,fy-30,84,'rgba(255,190,100,'+(0.2*lampFlick)+')'); if(!flags['seal'+(sceneId==='lobby'?1:2)+'done']) glow(600-c,fy-30,34,'rgba(200,40,40,'+(0.12+0.06*Math.sin(smokeT*4))+')'); }
-  else { glow(280-c,90,80,'rgba(120,150,210,0.12)'); }
+  else if(scene.kind==='ballroom'){ glow(460-c,90,80,'rgba(120,150,210,0.12)'); }
+  else { glow(scene.mateo+14-c,fy-30,84,'rgba(255,190,100,'+(0.2*lampFlick)+')'); if(scene.lampX2!=null) glow(scene.lampX2-c,fy-30,78,'rgba(255,190,100,0.15)'); if(scene.sealX!=null && !flags['seal'+scene.sealN+'done']) glow(scene.sealX-c,fy-30,34,'rgba(200,40,40,'+(0.12+0.06*Math.sin(smokeT*4))+')'); }
   ctx.restore();
 
   if(flash>0.01){ ctx.fillStyle='rgba(150,180,235,'+(flash*0.26)+')'; ctx.fillRect(0,0,VW,VH); }
@@ -433,8 +553,8 @@ function lightPass(c,fy){
 
   // dust
   ctx.save(); ctx.globalCompositeOperation='lighter';
-  const lampX = scene.kind==='hotel'?scene.mateo+14-c: scene.kind==='apartment'?276-c:280-c;
-  const lampY = scene.kind==='ballroom'?90:fy-30, lampRr= scene.kind==='hotel'?76:scene.kind==='ballroom'?80:42;
+  const lampX = scene.kind==='apartment'?276-c: scene.kind==='ballroom'?460-c:scene.mateo+14-c;
+  const lampY = scene.kind==='ballroom'?90:fy-30, lampRr= scene.kind==='ballroom'?80:scene.kind==='apartment'?42:76;
   for(const m of motes){ const sx=m.x-c,sy=m.y; if(Math.hypot(sx-lampX,sy-lampY)<lampRr){ ctx.fillStyle='rgba(255,224,170,0.45)'; ctx.fillRect(Math.round(sx),Math.round(sy),1,1); } }
   ctx.restore();
 }
@@ -442,7 +562,9 @@ function lightPass(c,fy){
 // ---- backgrounds ----
 function bgApartment(c,fy){ px(0,0,VW,fy,'#2c302b'); px(0,0,VW,38,'#202420');
   for(let x=-c%26;x<VW;x+=26) px(x,38,2,fy-38,'#333a32');
-  drawWindow(94-c,26); 
+  // ceiling stain, oculta en la sombra salvo que se mire hacia arriba con la lámpara
+  px(298-c,2,20,9,'#171a15'); px(304-c,1,4,12,'#13160f'); px(308-c,4,2,16,'#13160f');
+  drawWindow(94-c,26);
   // maps+threads
   ctx.strokeStyle='#7a2020'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(200-c,56); ctx.lineTo(216-c,60); ctx.lineTo(206-c,74); ctx.stroke();
   for(const p of [[196,52],[212,56],[202,70]]) { px(p[0]-c,p[1],10,8,'#b6ac8a'); }
@@ -455,42 +577,65 @@ function bgApartment(c,fy){ px(0,0,VW,fy,'#2c302b'); px(0,0,VW,38,'#202420');
   px(338-c,fy-16,22,4,'#463626'); px(342-c,fy-32,14,16,'#56432e'); px(344-c,fy-30,10,12,'#b9b3a4'); // photo
   // nightingale
   if(!inv.nightingale){ px(404-c-6,fy-40,40,4,'#33281c'); px(410-c,fy-50,18,10,'#6a4a2a'); px(416-c,fy-56,5,5,'#caa86a'); }
+  // notebook
+  px(462-c,fy-10,16,10,'#8a7a52'); px(465-c,fy-12,10,3,'#cabf9a');
+  // wardrobe (relleno del pasillo ahora más largo)
+  px(592-c,fy-50,30,50,'#241c14'); px(596-c,fy-46,22,42,'#332515');
   // door
-  px(516-c,fy-66,40,66,'#221a12'); px(520-c,fy-62,32,62,'#382818'); px(546-c,fy-34,3,3,'#caa860'); }
+  px(696-c,fy-66,40,66,'#221a12'); px(700-c,fy-62,32,62,'#382818'); px(726-c,fy-34,3,3,'#caa860'); }
 
 function bgHotel(c,fy){ px(0,0,VW,fy,'#241f26'); px(0,0,VW,34,'#1a161f');
   for(let x=-c%30;x<VW;x+=30){ px(x,34,1,fy-34,'#2c2730'); }
-  for(const sx of [120,330,520]){ const x=sx-c; ctx.fillStyle='#181420'; ctx.fillRect(x,40,14,28); }
+  for(const sx of [120,330,520,700]){ const x=sx-c; ctx.fillStyle='#181420'; ctx.fillRect(x,40,14,28); }
   // columns + stairs
-  for(const sx of [20,250,560]){ const x=sx-c; px(x,34,16,fy-34,'#2a2530'); px(x,34,4,fy-34,'#332e3a'); }
+  for(const sx of [20,250,560,760]){ const x=sx-c; px(x,34,16,fy-34,'#2a2530'); px(x,34,4,fy-34,'#332e3a'); }
   for(let i=0;i<7;i++) px(380-c+i*5,72+i*12,56-i*5,12,'#1e1a22');
   px(300-c,0,2,30,'#1a1620'); ctx.fillStyle='#22202a'; ctx.beginPath(); ctx.ellipse(301-c,34,18,6,0,0,7); ctx.fill();
   px(0,fy,VW,VH-fy,'#221e22'); px(250-c,fy+4,180,VH,'#4a1c20');
-  // reception (lobby) / shelves (service)
-  if(sceneId==='lobby'){ px(270-c,fy-26,76,26,'#3a2c1e'); px(270-c,fy-30,76,5,'#4a3826'); px(320-c,fy-33,12,4,'#cfc9bb'); px(280-c,fy-58,52,18,'#241a12'); }
-  else { px(256-c,fy-30,40,30,'#2a2018'); px(258-c,fy-28,36,5,'#3a2e1c'); // safe
+  // mobiliario propio de cada escenario
+  if(sceneId==='lobby'){ px(270-c,fy-26,76,26,'#3a2c1e'); px(270-c,fy-30,76,5,'#4a3826'); px(320-c,fy-33,12,4,'#cfc9bb'); px(280-c,fy-58,52,18,'#241a12');
+    px(158-c,fy-16,18,16,'#3a2a22'); drawStairsSprite(460-c,fy); } // luggage (también guestbook) + escalera al altillo
+  else if(sceneId==='service'){ px(256-c,fy-30,40,30,'#2a2018'); px(258-c,fy-28,36,5,'#3a2e1c'); // safe
     px(110-c,fy-22,20,12,'#2e3640'); px(112-c,fy-20,16,2,'#4a5560'); // radio
-    px(196-c,fy-14,14,8,'#cabf9a'); } // note
-  // luggage
-  px(158-c,fy-16,18,16,'#3a2a22');
+    px(196-c,fy-14,14,8,'#cabf9a'); // note
+    px(412-c,fy-14,20,14,'#4a3c28'); px(415-c,fy-16,14,4,'#cabf9a'); // registry
+    px(494-c,fy-30,18,14,'#2a2018'); px(496-c,fy-28,14,10,'#b8ae98'); // plaque
+    drawStairsSprite(650-c,fy); } // escalera al desván
+  else if(sceneId==='hallway'){ px(192-c,fy-14,18,12,'#3a2a22'); px(196-c,fy-18,4,6,'#cabf9a'); // maleta + etiqueta
+    px(260-c,fy-16,16,16,'#2e3640'); px(262-c,fy-14,12,3,'#4a5560'); // carrito de limpieza
+    drawStairsSprite(400-c,fy); } // rejilla al conducto
+  else if(sceneId==='library'){ for(let r=0;r<4;r++)for(let b=0;b<10;b++) px(34-c+b*14,50+r*30,12,26,['#523434','#344452','#52482c','#34523a'][(r+b)%4]); // estantería
+    px(150-c,fy-12,20,10,'#cabf9a'); // tablón de recortes
+    px(414-c,fy-34,14,12,'#3a2e18'); px(416-c,fy-32,10,8,'#c8b860'); // placa dorada
+    drawStairsSprite(360-c,fy); } // escalerilla a la galería
+  else if(sceneId==='boiler'){ for(let x=-c%40;x<VW;x+=40) px(x,30,30,4,'#2c2a30'); // tuberías
+    px(280-c,fy-50,60,50,'#2a2018'); ctx.fillStyle='rgba(220,120,40,'+(0.3+0.15*Math.sin(smokeT*3))+')'; ctx.fillRect(295-c,fy-30,10,10); // caldera con brasa
+    px(192-c,fy-20,16,8,'#5a4a30'); // placa de hierro
+    drawStairsSprite(400-c,fy); } // escalera al subsótano
+  else if(SUBAREAS.includes(sceneId)){ px(110-c,fy-16,20,14,'#3a2e1e'); px(113-c,fy-14,14,10,'#cabf9a'); // caja con la herramienta
+    drawStairsSprite(200-c,fy); } // escalera de vuelta
+  // segunda lámpara de pared (tramos largos)
+  if(scene.lampX2!=null){ px(scene.lampX2-3-c,fy-38,6,5,'#caa860'); px(scene.lampX2-2-c,fy-34,4,10,'#332a1a'); }
   // totem (left)
-  const tx=(sceneId==='lobby'?34:48)-c; const done=sceneId==='lobby'?flags.totem:flags.totem2;
-  if(!done){ const p=0.5+0.5*Math.sin(smokeT*4); px(tx+2,fy-18,10,18,'#2a2420'); px(tx+4,fy-16,2,12,'#b0a890'); px(tx+6,fy-12,2,2,'rgba(220,40,40,'+(0.6+0.4*p)+')'); }
-  else px(tx,fy-3,16,3,'#141014');
+  if(scene.totemX!=null) drawTotemDecor(scene.totemX-12-c, fy, flags[scene.totemFlag]);
   // seal (right)
-  drawSeal((sceneId==='lobby'?584:566)-c,fy, sceneId==='lobby'?flags.seal1done:flags.seal2done); }
+  if(scene.sealX!=null) drawSeal(scene.sealX-16-c, fy, flags['seal'+scene.sealN+'done']); }
+function drawStairsSprite(x,fy){ px(x-10,fy-4,28,4,'#1e1a22'); px(x-6,fy-12,20,8,'#241f28'); px(x-2,fy-20,12,8,'#241f28'); px(x+2,fy-28,8,8,'#241f28'); }
+function drawTotemDecor(x,fy,done){ if(!done){ const p=0.5+0.5*Math.sin(smokeT*4); px(x+2,fy-18,10,18,'#2a2420'); px(x+4,fy-16,2,12,'#b0a890'); px(x+6,fy-12,2,2,'rgba(220,40,40,'+(0.6+0.4*p)+')'); }
+  else px(x,fy-3,16,3,'#141014'); }
 
 function bgBallroom(c,fy){ px(0,0,VW,fy,'#10131a'); px(0,0,VW,30,'#0a0c12');
   // broken glass ceiling + moonbeam
-  ctx.fillStyle='#8aa0d8'; ctx.globalAlpha=0.07; ctx.beginPath(); ctx.moveTo(255-c,30); ctx.lineTo(335-c,30); ctx.lineTo(320-c,fy); ctx.lineTo(245-c,fy); ctx.fill(); ctx.globalAlpha=1;
-  for(const sx of [40,300,560]){ const x=sx-c; px(x,30,18,fy-30,'#141821'); px(x,30,4,fy-30,'#1c2230'); }
-  px(0,fy,VW,VH-fy,'#0c0e14'); px(120-c,fy+2,260,VH,'#11151c');
-  // altar center-left
-  px(212-c,fy-22,52,22,'#2b2d33'); ctx.fillStyle='#3a3d45'; ctx.fillRect(212-c,fy-26,52,5);
-  if(!inv.crank){ px(230-c,fy-34,5,8,'#caa860'); } // bronze crank
-  px(218-c,fy-30,12,10,'#3f5e5a'); // Elena's backpack
+  ctx.fillStyle='#8aa0d8'; ctx.globalAlpha=0.07; ctx.beginPath(); ctx.moveTo(435-c,30); ctx.lineTo(515-c,30); ctx.lineTo(500-c,fy); ctx.lineTo(425-c,fy); ctx.fill(); ctx.globalAlpha=1;
+  for(const sx of [40,260,480,700]){ const x=sx-c; px(x,30,18,fy-30,'#141821'); px(x,30,4,fy-30,'#1c2230'); }
+  px(0,fy,VW,VH-fy,'#0c0e14'); px(300-c,fy+2,260,VH,'#11151c');
+  // altar
+  px(392-c,fy-22,52,22,'#2b2d33'); ctx.fillStyle='#3a3d45'; ctx.fillRect(392-c,fy-26,52,5);
+  if(!inv.crank){ px(410-c,fy-34,5,8,'#caa860'); } // bronze crank
+  px(398-c,fy-30,12,10,'#3f5e5a'); // Elena's backpack
+  px(500-c,fy-3,14,3,'#5a5040'); // placa de bronce
   // candelabra hints
-  for(const sx of [180,360]){ const x=sx-c; px(x,fy-30,2,30,'#1a1620'); } }
+  for(const sx of [180,360,540]){ const x=sx-c; px(x,fy-30,2,30,'#1a1620'); } }
 
 function drawWindow(x,y){ px(x-4,y-4,80,90,'#3a3346'); const fl=flash>0.3; px(x,y,72,82,fl?'#9fb2e2':'#16203a'); px(x,y+54,72,28,fl?'#b4c4ec':'#1e2c4a');
   px(x+35,y,2,82,'#3a3346'); px(x,y+40,72,2,'#3a3346'); if(fl){ ctx.strokeStyle='rgba(235,242,255,0.9)'; ctx.beginPath(); ctx.moveTo(x+30,y+4); ctx.lineTo(x+24,y+30); ctx.lineTo(x+30,y+54); ctx.stroke(); } }
