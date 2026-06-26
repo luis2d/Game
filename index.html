@@ -10,7 +10,7 @@
 <style>
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{height:100%;background:#040305;overflow:hidden;font-family:'VT323',monospace;display:flex;align-items:center;justify-content:center;}
-  #stage{position:relative;width:min(98vw,820px);aspect-ratio:16/9;background:#050308;box-shadow:0 0 0 2px #14101a,0 0 50px rgba(0,0,0,.9);overflow:hidden;}
+  #stage{position:relative;width:min(98vw,calc(98vh*16/9));aspect-ratio:16/9;background:#050308;box-shadow:0 0 0 2px #14101a,0 0 50px rgba(0,0,0,.9);overflow:hidden;}
   canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;}
 
   #hud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:2.2% 3%;z-index:6;}
@@ -77,6 +77,11 @@
         <span class="item" data-it="crank">Manivela</span>
         <span class="item" data-it="kerosene">Queroseno</span>
         <span class="item" data-it="matches">Cerillas</span>
+        <span class="item" data-it="glove">Guante</span>
+        <span class="item" data-it="shears">Tijeras</span>
+        <span class="item" data-it="hammer">Martillo</span>
+        <span class="item" data-it="candle">Cirio</span>
+        <span class="item" data-it="tongs">Tenazas</span>
       </div>
     </div>
     <div id="right-hud">
@@ -135,7 +140,7 @@ const elObj=el('obj'), elChap=el('chap'), elDia=el('dialogue'), elSpk=el('dia-sp
 
 let state='title', lastT=0, gameT=0;
 const keys={}, flags={};
-const inv={nightingale:false,nightingale_fixed:false,crank:false,kerosene:false,matches:false};
+const inv={nightingale:false,nightingale_fixed:false,crank:false,kerosene:false,matches:false,glove:false,shears:false,hammer:false,candle:false,tongs:false};
 let cam=0, inspectArt=null, toastT=0, shake=0;
 let cord=1, songStable=0, songCD=0, lampFlick=1;
 let stamina=1, running=false, staminaExhausted=false;
@@ -165,8 +170,8 @@ function endDialogue(){ elDia.style.display='none'; inspectArt=null; state='play
   const cb=onEndCb; onEndCb=null; if(cb) cb(); if(afterDia){ const a=afterDia; afterDia=null; a(); } }
 function toast(m){ elToast.textContent=m; elToast.style.display='block'; toastT=2.6; }
 function setObj(t){ elObj.textContent=t; }
-function give(it,label){ inv[it]=true; document.querySelector('.item[data-it="'+it+'"]')?.classList.add('have'); if(label) toast('Obtenido: '+label); }
-function refreshInv(){ for(const k of ['nightingale','crank','kerosene','matches']) document.querySelector('.item[data-it="'+k+'"]')?.classList.toggle('have', !!inv[k]||(k==='nightingale'&&inv.nightingale)); 
+function give(it,label){ inv[it]=true; document.querySelector('.item[data-it="'+it+'"]')?.classList.add('have'); pickupSound(); if(label) toast('Obtenido: '+label); }
+function refreshInv(){ for(const k of ['nightingale','crank','kerosene','matches','glove','shears','hammer','candle','tongs']) document.querySelector('.item[data-it="'+k+'"]')?.classList.toggle('have', !!inv[k]||(k==='nightingale'&&inv.nightingale));
   const ng=document.querySelector('.item[data-it="nightingale"]'); if(ng) ng.textContent = inv.nightingale_fixed?'Ruiseñor✓':'Ruiseñor'; }
 
 // ---------- INPUT ----------
@@ -188,12 +193,21 @@ if(isTouch){ el('touch').style.display='block';
 // ---------- AUDIO ----------
 let actx=null,audioOn=true,droneG=null,rainG=null;
 function initAudio(){ if(actx) return; try{ actx=new (window.AudioContext||window.webkitAudioContext)();
-  const o=actx.createOscillator(); o.type='sawtooth'; o.frequency.value=38; const lp=actx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=110;
-  droneG=actx.createGain(); droneG.gain.value=0.045; o.connect(lp); lp.connect(droneG); droneG.connect(actx.destination); o.start();
+  const lp=actx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=110;
+  droneG=actx.createGain(); droneG.gain.value=0.045; lp.connect(droneG); droneG.connect(actx.destination);
+  const o=actx.createOscillator(); o.type='sawtooth'; o.frequency.value=38; o.connect(lp); o.start();
+  const o2=actx.createOscillator(); o2.type='sawtooth'; o2.frequency.value=38.6; o2.connect(lp); o2.start(); // ligero desafine: late como un segundo pulso
+  const lfo=actx.createOscillator(); lfo.type='sine'; lfo.frequency.value=0.06; const lfoG=actx.createGain(); lfoG.gain.value=35;
+  lfo.connect(lfoG); lfoG.connect(lp.frequency); lfo.start(); // el filtro "respira" muy lentamente
   const buf=actx.createBuffer(1,actx.sampleRate*2,actx.sampleRate); const dch=buf.getChannelData(0); for(let i=0;i<dch.length;i++) dch[i]=Math.random()*2-1;
   const src=actx.createBufferSource(); src.buffer=buf; src.loop=true; const bp=actx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=1500; bp.Q.value=0.5;
   rainG=actx.createGain(); rainG.gain.value=0; src.connect(bp); bp.connect(rainG); rainG.connect(actx.destination); src.start();
 }catch(e){ actx=null; } }
+function dreadPulse(danger){ if(!actx||!audioOn) return; const t=actx.currentTime;
+  const base=160+Math.random()*140, dur=2.4+Math.random()*1.8, vol=0.045+danger*0.1;
+  [base,base*1.035,base*0.5].forEach((f,i)=>{ const o=actx.createOscillator(); o.type=i===2?'triangle':'sine'; o.frequency.value=f;
+    const g=actx.createGain(); g.gain.value=0.0001; g.gain.linearRampToValueAtTime(vol*(i===2?0.6:1),t+dur*0.45); g.gain.linearRampToValueAtTime(0.0001,t+dur);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+dur+0.05); }); }
 function beep(type,f1,f2,dur,vol){ if(!actx||!audioOn) return; const t=actx.currentTime;
   const o=actx.createOscillator(); o.type=type; o.frequency.setValueAtTime(f1,t); o.frequency.exponentialRampToValueAtTime(Math.max(1,f2),t+dur);
   const g=actx.createGain(); g.gain.value=0.0001; g.gain.exponentialRampToValueAtTime(vol,t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
@@ -206,13 +220,15 @@ function sting(){ beep('sawtooth',1000,170,0.55,0.3); }
 function screech(){ beep('sawtooth',1200,160,0.6,0.3); beep('square',300,90,0.5,0.2); }
 function sealBreak(){ beep('sawtooth',200,1400,0.4,0.25); beep('sine',900,200,0.5,0.2); }
 function growl(){ beep('sawtooth',70,40,0.8,0.25); }
+function pickupSound(){ beep('triangle',420,880,0.12,0.2); }
+function cutSound(){ beep('square',320,90,0.16,0.22); }
 function ruiseTone(){ if(!actx||!audioOn) return; const t=actx.currentTime; [523,659,784,659].forEach((f,i)=>{ const o=actx.createOscillator(); o.type='triangle'; o.frequency.value=f;
   const g=actx.createGain(); g.gain.value=0.0001; const s=t+i*0.16; g.gain.exponentialRampToValueAtTime(0.16,s+0.02); g.gain.exponentialRampToValueAtTime(0.0001,s+0.2); o.connect(g); g.connect(actx.destination); o.start(s); o.stop(s+0.22); }); }
 function fireSound(){ if(!actx||!audioOn) return; const t=actx.currentTime; const buf=actx.createBuffer(1,actx.sampleRate*2,actx.sampleRate); const dch=buf.getChannelData(0);
   for(let i=0;i<dch.length;i++) dch[i]=(Math.random()*2-1)*0.5; const src=actx.createBufferSource(); src.buffer=buf; const bp=actx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=600;
   const g=actx.createGain(); g.gain.value=0.0001; g.gain.exponentialRampToValueAtTime(0.25,t+0.3); g.gain.exponentialRampToValueAtTime(0.0001,t+1.8); src.connect(bp); bp.connect(g); g.connect(actx.destination); src.start(t); }
 el('sound-btn').addEventListener('click',()=>{ audioOn=!audioOn; el('sound-btn').textContent=audioOn?'♪ on':'♪ off'; if(droneG) droneG.gain.value=audioOn?0.045:0; if(rainG) rainG.gain.value=(audioOn&&scene&&scene.rain)?0.06:0; });
-let beatT=0;
+let beatT=0, dreadT=4;
 
 // =================== SCENES ===================
 let activeObj=null;
@@ -247,9 +263,9 @@ const scenes={
       {id:'guestbook',x:158,range:22,seq:()=>[ D("Un libro de huéspedes bajo el equipaje viejo. Página tras página de agradecimientos para 'el hombre de la lámpara'."), D("'Mateo nos salvó de la oscuridad.' 'Nunca conocí a alguien tan generoso con su luz.' Décadas distintas. La misma letra apretada en cada una."), TH("(Curioso. Sigo camino.)") ]},
       {id:'stairs',x:460,range:22,stairs:'subir',seq:()=>[D("Una escalera de servicio sube hacia un altillo a oscuras.")],onEnd:()=>go('mezzanine')},
       {id:'totem',x:46,range:24,seq:()=>{ if(flags.totem) return [D("Solo ceniza y olor a quemado.")];
-        if(!flags.glove) return [ D("Huesos y pelo atados con hilo rojo. Está al rojo vivo: no puedo tocarlo así."), TH("(Necesito algo para protegerme las manos. Tal vez arriba, en el altillo.)") ];
+        if(!inv.glove) return [ D("Huesos y pelo atados con hilo rojo. Está al rojo vivo: no puedo tocarlo así."), TH("(Necesito algo para protegerme las manos. Tal vez arriba, en el altillo.)") ];
         return [ D("Con el guante puesto, lo arranco sin quemarme."), SY("Lo destrozas. El hilo se deshace.") ]; },
-        onEnd:()=>{ if(!flags.totem && flags.glove) breakSeal(1,'Vuelve a la salida y cruza al pasillo de habitaciones'); }},
+        onEnd:()=>{ if(!flags.totem && inv.glove) breakSeal(1,'Vuelve a la salida y cruza al pasillo de habitaciones'); }},
       {id:'seal',x:800,range:26,seal:1,seq:()=>flags.seal1done?[D("El umbral está libre."),M("Adelante. Yo te alumbro.")]:[ D("La salida: humo negro y runas rojas palpitantes."), M("Un Sello del Huésped. Destruye el tótem que lo alimenta, en algún rincón oscuro.") ],onEnd:()=>{ if(flags.seal1done) go('hallway'); else setObj('Destruye el tótem (rincón oscuro izquierdo)'); }},
     ]},
   hallway:{ chap:'Acto II — El Pasillo de Habitaciones', w:560, floorY:182, kind:'hotel', mateo:300, sanity:true,
@@ -262,9 +278,9 @@ const scenes={
       {id:'tag',x:200,range:22,seq:()=>[ D("Una etiqueta de equipaje, colgada en la puerta 12: 'R. Soto — Habitación 12 — 14/09/1988'. Nadie ha vuelto a abrir esa puerta."), TH("(¿Cuántas etiquetas más cuelgan de puertas que nadie abre?)") ]},
       {id:'stairs',x:400,range:20,stairs:'bajar',seq:()=>[D("Una rejilla suelta en el suelo deja ver un conducto de lavandería.")],onEnd:()=>go('chute')},
       {id:'totem',x:46,range:24,seq:()=>{ if(flags.totem2) return [D("Solo ceniza y olor a quemado.")];
-        if(!flags.shears) return [ D("Otro tótem, escondido bajo un carrito de limpieza. Atado con el mismo hilo rojo, demasiado fuerte para arrancarlo a mano."), TH("(Necesito algo con qué cortarlo.)") ];
+        if(!inv.shears) return [ D("Otro tótem, escondido bajo un carrito de limpieza. Atado con el mismo hilo rojo, demasiado fuerte para arrancarlo a mano."), TH("(Necesito algo con qué cortarlo.)") ];
         return [ D("Cortas el hilo con las tijeras."), SY("Lo destrozas.") ]; },
-        onEnd:()=>{ if(!flags.totem2 && flags.shears) breakSeal(2,'Cruza al ala de servicios'); }},
+        onEnd:()=>{ if(!flags.totem2 && inv.shears) breakSeal(2,'Cruza al ala de servicios'); }},
       {id:'seal',x:520,range:26,seal:2,seq:()=>flags.seal2done?[D("El paso está libre.")]:[ D("Otro sello de runas rojas."), M("Igual que antes. Destruye el tótem.") ],onEnd:()=>{ if(flags.seal2done) go('service'); else setObj('Destruye el tótem (rincón izquierdo)'); }},
     ]},
   service:{ chap:'Acto III — El ala de servicios', w:840, floorY:182, kind:'hotel', mateo:330, lampX2:599, sanity:true,
@@ -288,9 +304,9 @@ const scenes={
       {id:'plaque',x:500,range:22,seq:()=>[ D("Un cartel enmarcado, deslucido: 'EMPLEADO DEL MES — MATEO — Su dedicación nunca falla.' La foto bajo el vidrio está tan desteñida que apenas se distingue su cara."), TH("(Lleva ahí colgado más tiempo del que debería.)") ]},
       {id:'stairs',x:650,range:20,stairs:'subir',seq:()=>[D("Una escalera de mano lleva al desván sobre la oficina.")],onEnd:()=>go('attic')},
       {id:'totem2',x:48,range:24,seq:()=>{ if(flags.totem3) return [D("Ceniza.")];
-        if(!flags.hammer) return [ D("Otro tótem. Late más fuerte que el anterior. Demasiado sólido para romperlo a mano."), TH("(Necesito algo contundente.)") ];
+        if(!inv.hammer) return [ D("Otro tótem. Late más fuerte que el anterior. Demasiado sólido para romperlo a mano."), TH("(Necesito algo contundente.)") ];
         return [ D("Lo golpeas con el martillo."), SY("Lo destruyes.") ]; },
-        onEnd:()=>{ if(!flags.totem3 && flags.hammer) breakSeal(3,'Cruza a la biblioteca'); }},
+        onEnd:()=>{ if(!flags.totem3 && inv.hammer) breakSeal(3,'Cruza a la biblioteca'); }},
       {id:'seal',x:800,range:26,seal:3,seq:()=>{ if(flags.seal3done){ if(!inv.kerosene){ return[ TH("(Algo me dice que aún me falta lo que guarda la caja fuerte… pero no puedo perder más tiempo.)"), D("Sigo adelante.") ]; } return[D("El sello cayó. La biblioteca espera.")]; }
         return[ D("Otro sello de runas rojas. Necesito destruir su tótem."), M("Igual que antes, muchacho.") ]; },onEnd:()=>{ if(flags.seal3done) go('library'); else setObj('Destruye el tótem (rincón izquierdo)'); }},
     ]},
@@ -305,9 +321,9 @@ const scenes={
       {id:'award',x:420,range:22,seq:()=>[ D("Una placa dorada, deslustrada: 'Premio Provincial a la Hospitalidad — Hotel Bellavista — 1990.' El mismo año que uno de los recortes."), TH("(Qué generosa hospitalidad.)") ]},
       {id:'stairs',x:360,range:16,stairs:'subir',seq:()=>[D("Una escalerilla de madera sube a la galería de lectura.")],onEnd:()=>go('loft')},
       {id:'totem',x:46,range:24,seq:()=>{ if(flags.totem4) return [D("Solo ceniza.")];
-        if(!flags.candle) return [ D("Un tótem disfrazado de sujetalibros, en el estante más alto. Las runas talladas no ceden al tacto."), TH("(Necesito fuego para debilitar el sello.)") ];
+        if(!inv.candle) return [ D("Un tótem disfrazado de sujetalibros, en el estante más alto. Las runas talladas no ceden al tacto."), TH("(Necesito fuego para debilitar el sello.)") ];
         return [ D("Acercas la llama del cirio a las runas talladas."), SY("Lo destruyes.") ]; },
-        onEnd:()=>{ if(!flags.totem4 && flags.candle) breakSeal(4,'Cruza al sótano'); }},
+        onEnd:()=>{ if(!flags.totem4 && inv.candle) breakSeal(4,'Cruza al sótano'); }},
       {id:'seal',x:560,range:26,seal:4,seq:()=>flags.seal4done?[D("El paso está libre.")]:[ D("Otro sello de runas rojas."), M("Ya sabes qué hacer.") ],onEnd:()=>{ if(flags.seal4done) go('boiler'); else setObj('Destruye el tótem (rincón izquierdo)'); }},
     ]},
   boiler:{ chap:'Acto V — El Sótano', w:560, floorY:182, kind:'hotel', mateo:300, sanity:true,
@@ -320,9 +336,9 @@ const scenes={
       {id:'furnacePlate',x:200,range:22,seq:()=>[ D("Una placa de hierro oxidado, atornillada a la base de la caldera: 'Esta llama no se apaga. Alimenta lo que duerme bajo cada sello.'"), TH("(Por eso laten los tótems. Todo viene de aquí abajo.)") ]},
       {id:'stairs',x:400,range:20,stairs:'bajar',seq:()=>[D("Una escalera de mano baja a un nivel aún más profundo.")],onEnd:()=>go('subbasement')},
       {id:'totem',x:46,range:24,seq:()=>{ if(flags.totem5) return [D("Ceniza, junto al fuego de la caldera.")];
-        if(!flags.tongs) return [ D("El último tótem, ardiendo en silencio junto a la caldera. Tocarlo así me quemaría las manos."), TH("(Necesito algo para sacarlo del fuego.)") ];
+        if(!inv.tongs) return [ D("El último tótem, ardiendo en silencio junto a la caldera. Tocarlo así me quemaría las manos."), TH("(Necesito algo para sacarlo del fuego.)") ];
         return [ D("Lo sacas del fuego con las tenazas."), SY("Lo destruyes.") ]; },
-        onEnd:()=>{ if(!flags.totem5 && flags.tongs) breakSeal(5,'Cruza al salón de baile'); }},
+        onEnd:()=>{ if(!flags.totem5 && inv.tongs) breakSeal(5,'Cruza al salón de baile'); }},
       {id:'seal',x:520,range:26,seal:5,seq:()=>flags.seal5done?[D("El último sello cayó."),M("El salón de baile está justo delante.")]:[ D("El último sello, más oscuro que los anteriores."), M("Destrúyelo y estaremos casi en casa.") ],onEnd:()=>{ if(flags.seal5done) go('ballroom'); else setObj('Destruye el tótem (rincón izquierdo)'); }},
     ]},
   ballroom:{ chap:'Acto VI — El salón de baile', w:810, floorY:184, kind:'ballroom', mateo:610, sanity:false,
@@ -338,42 +354,42 @@ const scenes={
     intro:[ SY("Subes la escalera de servicio. Un altillo lleno de cajas viejas.") ],
     obj:'Busca algo útil',
     objects:[
-      {id:'glove',x:120,range:22,seq:()=>flags.glove?[D("Ya tomé lo que servía aquí.")]:[ D("Un guante de cuero grueso, de un uniforme antiguo."), TH("Servirá para tocar el tótem sin quemarme.") ],onEnd:()=>{ if(!flags.glove){flags.glove=true; toast('Obtenido: Guante de cuero');} }},
+      {id:'glove',x:120,range:22,seq:()=>inv.glove?[D("Ya tomé lo que servía aquí.")]:[ D("Un guante de cuero grueso, de un uniforme antiguo."), TH("Servirá para tocar el tótem sin quemarme.") ],onEnd:()=>{ if(!inv.glove) give('glove','Guante de cuero'); }},
       {id:'down',x:200,range:22,stairs:'bajar',seq:()=>[D("Bajas de nuevo al vestíbulo.")],onEnd:()=>go('lobby')},
     ]},
   chute:{ chap:'El Conducto', w:240, floorY:182, kind:'hotel', mateo:null, sanity:false,
     intro:[ SY("Te metes por la rejilla. Un conducto de lavandería en desuso.") ],
     obj:'Busca algo útil',
     objects:[
-      {id:'shears',x:120,range:22,seq:()=>flags.shears?[D("Ya tomé lo que servía aquí.")]:[ D("Unas tijeras de jardinero, oxidadas, olvidadas en un cesto."), TH("Servirán para cortar el hilo rojo.") ],onEnd:()=>{ if(!flags.shears){flags.shears=true; toast('Obtenido: Tijeras de jardinero');} }},
+      {id:'shears',x:120,range:22,seq:()=>inv.shears?[D("Ya tomé lo que servía aquí.")]:[ D("Unas tijeras de jardinero, oxidadas, olvidadas en un cesto."), TH("Servirán para cortar el hilo rojo.") ],onEnd:()=>{ if(!inv.shears) give('shears','Tijeras de jardinero'); }},
       {id:'up',x:200,range:22,stairs:'subir',seq:()=>[D("Subes de nuevo al pasillo.")],onEnd:()=>go('hallway')},
     ]},
   attic:{ chap:'El Desván', w:240, floorY:182, kind:'hotel', mateo:null, sanity:false,
     intro:[ SY("Subes por la escalera de mano. El desván sobre la oficina del gerente.") ],
     obj:'Busca algo útil',
     objects:[
-      {id:'hammer',x:120,range:22,seq:()=>flags.hammer?[D("Ya tomé lo que servía aquí.")]:[ D("Un martillo de mantenimiento, pesado, cubierto de polvo."), TH("Servirá para romper el tótem.") ],onEnd:()=>{ if(!flags.hammer){flags.hammer=true; toast('Obtenido: Martillo');} }},
+      {id:'hammer',x:120,range:22,seq:()=>inv.hammer?[D("Ya tomé lo que servía aquí.")]:[ D("Un martillo de mantenimiento, pesado, cubierto de polvo."), TH("Servirá para romper el tótem.") ],onEnd:()=>{ if(!inv.hammer) give('hammer','Martillo'); }},
       {id:'down',x:200,range:22,stairs:'bajar',seq:()=>[D("Bajas de nuevo al ala de servicios.")],onEnd:()=>go('service')},
     ]},
   loft:{ chap:'La Galería', w:240, floorY:182, kind:'hotel', mateo:null, sanity:false,
     intro:[ SY("Subes a la galería de lectura, entre estantes que llegan al techo.") ],
     obj:'Busca algo útil',
     objects:[
-      {id:'candle',x:120,range:22,seq:()=>flags.candle?[D("Ya tomé lo que servía aquí.")]:[ D("Un cirio a medio consumir, todavía encendido sobre un atril."), TH("Servirá para debilitar las runas del tótem.") ],onEnd:()=>{ if(!flags.candle){flags.candle=true; toast('Obtenido: Cirio');} }},
+      {id:'candle',x:120,range:22,seq:()=>inv.candle?[D("Ya tomé lo que servía aquí.")]:[ D("Un cirio a medio consumir, todavía encendido sobre un atril."), TH("Servirá para debilitar las runas del tótem.") ],onEnd:()=>{ if(!inv.candle) give('candle','Cirio'); }},
       {id:'down',x:200,range:22,stairs:'bajar',seq:()=>[D("Bajas de nuevo a la biblioteca.")],onEnd:()=>go('library')},
     ]},
   subbasement:{ chap:'El Subsótano', w:240, floorY:182, kind:'hotel', mateo:null, sanity:false,
     intro:[ SY("Bajas por la escalera de mano hacia un nivel aún más profundo.") ],
     obj:'Busca algo útil',
     objects:[
-      {id:'tongs',x:120,range:22,seq:()=>flags.tongs?[D("Ya tomé lo que servía aquí.")]:[ D("Unas tenazas de hierro, colgadas junto a una vieja forja."), TH("Servirán para sacar el tótem del fuego.") ],onEnd:()=>{ if(!flags.tongs){flags.tongs=true; toast('Obtenido: Tenazas de hierro');} }},
+      {id:'tongs',x:120,range:22,seq:()=>inv.tongs?[D("Ya tomé lo que servía aquí.")]:[ D("Unas tenazas de hierro, colgadas junto a una vieja forja."), TH("Servirán para sacar el tótem del fuego.") ],onEnd:()=>{ if(!inv.tongs) give('tongs','Tenazas de hierro'); }},
       {id:'up',x:200,range:22,stairs:'subir',seq:()=>[D("Subes de nuevo al sótano.")],onEnd:()=>go('boiler')},
     ]},
 };
 const SUBAREAS=['mezzanine','chute','attic','loft','subbasement'];
 function clue(id){ if(flags['c_'+id]) return; flags['c_'+id]=true; flags.clues=(flags.clues||0)+1;
   setObj('Registra el apartamento ('+flags.clues+'/3)'); if(flags.clues>=3) setObj('Sal por la puerta'); }
-function breakSeal(n,nextObj){ flags['totem'+(n===1?'':n)]=true; flags['seal'+n+'done']=true; screech(); shake=4; setTimeout(sealBreak,400);
+function breakSeal(n,nextObj){ flags['totem'+(n===1?'':n)]=true; flags['seal'+n+'done']=true; cutSound(); screech(); shake=4; setTimeout(sealBreak,400);
   setObj(nextObj); creature.active=false; afterDia=()=>startDialogue([ M(n===1?"¡El sello ha caído! Te dije que confiaras en mí.":n===5?"Bien. El último tramo nos espera.":"Sigamos. No queda mucho.") ]); }
 
 function revealPages(){
@@ -412,7 +428,7 @@ function go(id){ fadeTo(()=>enter(id)); }
 function enter(id){
   sceneId=id; scene=scenes[id]; player.x= id==='prologue'?70: id==='ballroom'?70: SUBAREAS.includes(id)?40:300; player.facing= ['lobby','service','hallway','library','boiler'].includes(id)?-1:1;
   cord=1; songStable=0; songCD=0; creature.active=false; creature.vis=0; cam=0; restartScene=id;
-  stamina=1; running=false; staminaExhausted=false;
+  stamina=1; running=false; staminaExhausted=false; dreadT=4+Math.random()*3;
   elChap.textContent=scene.chap; setObj(scene.obj);
   elCordW.style.display=scene.sanity?'flex':'none'; elRuise.style.display=scene.sanity?'block':'none';
   if(rainG) rainG.gain.value=(audioOn&&scene.rain)?0.06:0;
@@ -437,6 +453,9 @@ function update(dt){ gameT+=dt;
   lampFlick=0.92+Math.sin(gameT*6)*0.05+(Math.random()<0.03?-0.18:0); smokeT+=dt; shake=Math.max(0,shake-dt*6);
   if(songCD>0) songCD-=dt; if(songStable>0) songStable-=dt;
   if(scene&&scene.kind==='apartment') updateWeather(dt);
+
+  if(scene&&state==='play'){ const dreadDanger=scene.sanity?(1-cord):0.12;
+    dreadT-=dt; if(dreadT<=0){ dreadPulse(dreadDanger); dreadT=5+Math.random()*8-dreadDanger*4.5; } }
 
   if(scene&&scene.sanity){
     if(songStable>0){ elRuise.textContent='♪ sonando… '+songStable.toFixed(1)+'s'; elRuise.className=''; }
