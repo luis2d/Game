@@ -25,6 +25,11 @@
   #stamfill{height:100%;width:100%;background:#4a90c0;transition:width .08s linear;}
   #ruise{color:#7fb0d0;font-size:clamp(11px,2vw,15px);text-shadow:1px 1px 0 #000;display:none;}
   #ruise.cd{color:#5a5560;}
+  #bloodwrap{display:none;flex-direction:column;gap:3px;}
+  #bloodlabel{color:#c04848;font-size:clamp(11px,2.2vw,17px);letter-spacing:1px;text-shadow:1px 1px 0 #000;animation:blink .6s steps(2) infinite;}
+  #bloodbar{width:clamp(110px,30vw,190px);height:8px;border:1px solid #3a3d46;background:#12131a;}
+  #bloodfill{height:100%;width:100%;background:#c02020;transition:width .12s linear;}
+  #vendas{color:#b09080;font-size:clamp(10px,2vw,15px);text-shadow:1px 1px 0 #000;}
   #inv{display:flex;gap:6px;margin-top:2px;flex-wrap:wrap;}
   .item{color:#5a554d;font-size:clamp(10px,1.9vw,14px);border:1px solid #2a2630;padding:0 4px;text-shadow:1px 1px 0 #000;}
   .item.have{color:#cabf9a;border-color:#4a4030;}
@@ -59,7 +64,11 @@
 
   #touch{position:absolute;inset:0;z-index:6;pointer-events:none;display:none;}
   .tbtn{position:absolute;bottom:4%;width:13%;aspect-ratio:1;border-radius:50%;pointer-events:auto;background:rgba(36,32,48,.35);border:2px solid rgba(150,140,170,.4);color:#cfc7bb;font-family:'VT323',monospace;font-size:clamp(16px,4.2vw,28px);display:flex;align-items:center;justify-content:center;}
-  #t-left{left:3%;}#t-right{left:18%;}#t-look{left:43%;background:rgba(120,100,40,.35);border-color:rgba(220,190,100,.5);}#t-run{left:10.5%;bottom:20%;background:rgba(70,130,80,.35);border-color:rgba(130,200,140,.5);}#t-ruise{right:18%;background:rgba(40,70,110,.35);border-color:rgba(90,150,210,.5);}#t-act{right:3%;background:rgba(120,30,30,.35);border-color:rgba(200,70,70,.5);}
+  #t-left{left:3%;}#t-right{left:18%;}#t-look{left:43%;background:rgba(120,100,40,.35);border-color:rgba(220,190,100,.5);}#t-run{left:10.5%;bottom:20%;background:rgba(70,130,80,.35);border-color:rgba(130,200,140,.5);}#t-ruise{right:18%;background:rgba(40,70,110,.35);border-color:rgba(90,150,210,.5);}#t-act{right:3%;background:rgba(120,30,30,.35);border-color:rgba(200,70,70,.5);}#t-venda{right:3%;bottom:20%;background:rgba(140,60,30,.35);border-color:rgba(220,120,80,.5);display:none;}#t-flash{right:34%;bottom:20%;background:rgba(88,86,34,.35);border-color:rgba(196,190,78,.5);display:none;}
+  #flashwrap{display:flex;flex-direction:column;gap:3px;}
+  #flashlabel{color:#ccc89a;font-size:clamp(11px,2.2vw,17px);letter-spacing:1px;text-shadow:1px 1px 0 #000;}
+  #flashbar{width:clamp(110px,30vw,190px);height:6px;border:1px solid #3a3d46;background:#12131a;}
+  #flashfill{height:100%;width:100%;background:#e0dc90;transition:width .1s linear;}
   .tbtn:active{background:rgba(200,70,70,.4);}
 </style>
 </head>
@@ -71,6 +80,8 @@
     <div id="left-hud">
       <div id="cordwrap"><div id="cordlabel">CORDURA</div><div id="cordbar"><div id="cordfill"></div></div></div>
       <div id="stamwrap"><div id="stamlabel">ENERGÍA</div><div id="stambar"><div id="stamfill"></div></div></div>
+      <div id="bloodwrap"><div id="bloodlabel">⚠ HERIDO</div><div id="bloodbar"><div id="bloodfill"></div></div><div id="vendas">Vendas [R]: 0</div></div>
+      <div id="flashwrap"><div id="flashlabel">⚡ FLASH [F]</div><div id="flashbar"><div id="flashfill"></div></div></div>
       <div id="ruise">Ruiseñor [Q] listo</div>
       <div id="inv">
         <span class="item" data-it="nightingale">Ruiseñor</span>
@@ -102,6 +113,8 @@
     <button id="t-look" class="tbtn">↑</button>
     <button id="t-run" class="tbtn">»</button>
     <button id="t-ruise" class="tbtn">♪</button>
+    <button id="t-venda" class="tbtn">✚</button>
+    <button id="t-flash" class="tbtn">⚡</button>
     <button id="t-act" class="tbtn">E</button>
   </div>
 
@@ -110,13 +123,13 @@
   <div id="title" class="screen">
     <div class="title">EL ÚLTIMO<br><span class="red">HUÉSPED</span></div>
     <div class="subtitle">No te alejes de la luz… aunque la sostenga quien no debes.</div>
-    <div class="controls-note">← → mover · E examinar · Q ruiseñor<br>W mirar arriba · Shift correr<br>(en móvil usa los botones)</div>
+    <div class="controls-note">← → mover · E examinar · Q ruiseñor · R venda<br>W mirar arriba · Shift correr<br>(en móvil usa los botones)</div>
     <button id="play-btn" class="pbtn">Empezar</button>
   </div>
 
   <div id="fail" class="screen hidden">
     <div class="title" style="color:#b22">LA OSCURIDAD<br>TE RECLAMÓ</div>
-    <div class="subtitle">Te alejaste demasiado de la luz.</div>
+    <div class="subtitle" id="fail-sub">Te alejaste demasiado de la luz.</div>
     <button id="retry-btn" class="pbtn">Reintentar capítulo</button>
   </div>
 
@@ -136,7 +149,8 @@ const VW=384, VH=216;
 const el=id=>document.getElementById(id);
 const elObj=el('obj'), elChap=el('chap'), elDia=el('dialogue'), elSpk=el('dia-speaker'), elTxt=el('dia-text'),
       elHint=el('hint'), elToast=el('toast'), elCordW=el('cordwrap'), elCordF=el('cordfill'), elRuise=el('ruise'),
-      elStamF=el('stamfill');
+      elStamF=el('stamfill'), elBloodW=el('bloodwrap'), elBloodF=el('bloodfill'), elVendas=el('vendas'),
+      elFlashF=el('flashfill');
 
 let state='title', lastT=0, gameT=0;
 const keys={}, flags={};
@@ -144,9 +158,13 @@ const inv={nightingale:false,nightingale_fixed:false,crank:false,kerosene:false,
 let cam=0, inspectArt=null, toastT=0, shake=0;
 let cord=1, songStable=0, songCD=0, lampFlick=1;
 let stamina=1, running=false, staminaExhausted=false;
+let wounded=false, blood=1, invincibleT=0, bandages=0;
+let flashCharge=1, flashT=0;
 let sceneId=null, scene=null, restartScene='prologue';
 const player={x:70,facing:1,walk:0,moving:false};
 const creature={active:false,x:0,vis:0};
+const vigia={active:false,x:0,dir:1,patrolL:0,patrolR:0,alertT:0,vis:0,frozenT:0};
+const eco={active:false,x:0,targetX:0,updateT:0,vis:0,dormT:0};
 let flash=0,nextBolt=3,boltSeq=0,boltT=0,smokeT=0;
 const motes=[]; for(let i=0;i<50;i++) motes.push({x:Math.random()*680,y:40+Math.random()*120,vx:(Math.random()-.5)*3,vy:(Math.random()-.3)*2});
 let dq=[],dqi=0,typed=0,typing=false,onEndCb=null,afterDia=null;
@@ -155,6 +173,7 @@ let dq=[],dqi=0,typed=0,typing=false,onEndCb=null,afterDia=null;
 function D(t){return{w:'DANIEL',c:'sp-daniel',t};}
 function M(t){return{w:'MATEO',c:'sp-mateo',t};}
 function E(t){return{w:'ELENA ▷ cinta',c:'sp-elena',t};}
+function ED(t){return{w:'ELENA ▷ diario',c:'sp-elena',t};}
 function CL(t){return{w:'CLARA ▷ radio',c:'sp-clara',t};}
 function SO(t){return{w:'CARTA DE SOFÍA',c:'sp-sofia',t};}
 function EN(t){return{w:'¿…?',c:'sp-entity',t};}
@@ -174,10 +193,62 @@ function give(it,label){ inv[it]=true; document.querySelector('.item[data-it="'+
 function refreshInv(){ for(const k of ['nightingale','crank','kerosene','matches','glove','shears','hammer','candle','tongs']) document.querySelector('.item[data-it="'+k+'"]')?.classList.toggle('have', !!inv[k]||(k==='nightingale'&&inv.nightingale));
   const ng=document.querySelector('.item[data-it="nightingale"]'); if(ng) ng.textContent = inv.nightingale_fixed?'Ruiseñor✓':'Ruiseñor'; }
 
+function refreshVendas(){ elVendas.textContent='Vendas [R]: '+bandages; }
+function giveBandage(){ bandages++; refreshVendas(); pickupSound(); toast('Obtenido: Venda'); if(isTouch) el('t-venda').style.display='flex'; }
+function hitSound(){ beep('sawtooth',550,70,0.35,0.38); beep('sine',220,90,0.45,0.22); }
+function hit(){
+  if(invincibleT>0) return;
+  if(wounded){ fail('Los golpes te destruyeron. Cura tus heridas antes de exponerte.'); return; }
+  wounded=true; blood=1; invincibleT=3.5; shake=10;
+  hitSound(); elBloodW.style.display='flex';
+  toast('¡HERIDO! — Usa vendas [R] o morirás desangrado');
+}
+function flashBurstSound(){
+  if(!actx||!audioOn) return; const t=actx.currentTime;
+  // destello brillante: sine agudo que baja rápido
+  beep('sine',5200,900,0.18,0.32);
+  // eco cálido del flash
+  beep('triangle',1400,380,0.38,0.12);
+}
+function flashReadySound(){ if(!actx||!audioOn) return; beep('triangle',320,720,0.28,0.11); }
+function flashEmptySound(){ if(!actx||!audioOn) return; beep('square',110,75,0.06,0.07); }
+
+function useFlash(){
+  if(state!=='play') return;
+  if(flashCharge<1){
+    flashEmptySound();
+    toast('Linterna recargando… ('+Math.ceil((1-flashCharge)*10)+'s)');
+    return;
+  }
+  const RANGE=210;
+  const hitV=vigia.active&&Math.abs(player.x-vigia.x)<RANGE;
+  const hitE=eco.active&&eco.vis>0.08&&Math.abs(player.x-eco.x)<RANGE;
+  if(!hitV&&!hitE){ toast('No hay nada cerca que iluminar.'); return; }
+  // usar la carga
+  flashCharge=0; flashT=1; flashBurstSound(); shake=7;
+  elFlashF.style.width='0%';
+  if(hitV){
+    vigia.frozenT=Math.max(vigia.frozenT,7); vigia.alertT=0;
+    if(!hitE) toast('¡La Vigía retrocede cegada!');
+  }
+  if(hitE){
+    eco.vis=0; eco.dormT=Math.max(eco.dormT,20);
+    toast(hitV?'¡Ambos cegados por el flash!':'¡El Eco se disuelve en la luz!');
+  }
+}
+
+function useBandage(){
+  if(!wounded){ toast('No estás herido.'); return; }
+  if(bandages<=0){ toast('No tienes vendas.'); return; }
+  bandages--; wounded=false; blood=1; invincibleT=0;
+  refreshVendas(); elBloodW.style.display='none';
+  beep('triangle',440,880,0.18,0.18); toast('Herida vendada — la hemorragia se detiene.');
+}
+
 // ---------- INPUT ----------
 addEventListener('keydown',ev=>{ const k=ev.key.toLowerCase();
   if(['arrowleft','arrowright','arrowup','arrowdown',' '].includes(k)) ev.preventDefault();
-  keys[k]=true; if(k==='e'||k==='arrowup'||k===' '||k==='enter') tryInteract(); if(k==='q') useRuise(); });
+  keys[k]=true; if(k==='e'||k==='arrowup'||k===' '||k==='enter') tryInteract(); if(k==='q') useRuise(); if(k==='r') useBandage(); if(k==='f') useFlash(); });
 addEventListener('keyup',ev=>{ keys[ev.key.toLowerCase()]=false; });
 function tryInteract(){ if(state==='dialogue'){ advance(); return; }
   if(state==='play'&&activeObj){ const o=activeObj; startDialogue(o.seq(),o.onEnd,o.art); } }
@@ -188,7 +259,9 @@ if(isTouch){ el('touch').style.display='block';
   const hold=(id,key)=>{const b=el(id); b.addEventListener('touchstart',e=>{keys[key]=true;e.preventDefault();},{passive:false}); b.addEventListener('touchend',e=>{keys[key]=false;e.preventDefault();},{passive:false});};
   hold('t-left','arrowleft'); hold('t-right','arrowright'); hold('t-look','w'); hold('t-run','shift');
   el('t-act').addEventListener('touchstart',e=>{tryInteract();e.preventDefault();},{passive:false});
-  el('t-ruise').addEventListener('touchstart',e=>{useRuise();e.preventDefault();},{passive:false}); }
+  el('t-ruise').addEventListener('touchstart',e=>{useRuise();e.preventDefault();},{passive:false});
+  el('t-venda').addEventListener('touchstart',e=>{useBandage();e.preventDefault();},{passive:false});
+  el('t-flash').addEventListener('touchstart',e=>{useFlash();e.preventDefault();},{passive:false}); }
 
 // ---------- AUDIO ----------
 let actx=null,audioOn=true,droneG=null,rainG=null;
@@ -220,6 +293,58 @@ function sting(){ beep('sawtooth',1000,170,0.55,0.3); }
 function screech(){ beep('sawtooth',1200,160,0.6,0.3); beep('square',300,90,0.5,0.2); }
 function sealBreak(){ beep('sawtooth',200,1400,0.4,0.25); beep('sine',900,200,0.5,0.2); }
 function growl(){ beep('sawtooth',70,40,0.8,0.25); }
+
+// ---- sonidos de terror ambiental ----
+function heartbeat(speed){
+  if(!actx||!audioOn) return; const t=actx.currentTime;
+  const v=0.26+speed*0.2;
+  // LUB
+  const o1=actx.createOscillator(); o1.type='sine'; o1.frequency.setValueAtTime(62,t); o1.frequency.exponentialRampToValueAtTime(26,t+0.11);
+  const g1=actx.createGain(); g1.gain.setValueAtTime(0.0001,t); g1.gain.exponentialRampToValueAtTime(v,t+0.012); g1.gain.exponentialRampToValueAtTime(0.0001,t+0.11);
+  o1.connect(g1); g1.connect(actx.destination); o1.start(t); o1.stop(t+0.13);
+  // DUB
+  const t2=t+0.15; const o2=actx.createOscillator(); o2.type='sine'; o2.frequency.setValueAtTime(46,t2); o2.frequency.exponentialRampToValueAtTime(20,t2+0.09);
+  const g2=actx.createGain(); g2.gain.setValueAtTime(0.0001,t2); g2.gain.exponentialRampToValueAtTime(v*0.65,t2+0.012); g2.gain.exponentialRampToValueAtTime(0.0001,t2+0.09);
+  o2.connect(g2); g2.connect(actx.destination); o2.start(t2); o2.stop(t2+0.11);
+}
+function whisper(){
+  if(!actx||!audioOn) return; const t=actx.currentTime;
+  const dur=1.6+Math.random()*1.4;
+  const buf=actx.createBuffer(1,Math.floor(actx.sampleRate*dur),actx.sampleRate);
+  const d=buf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+  const src=actx.createBufferSource(); src.buffer=buf;
+  const bp=actx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=2100+Math.random()*900; bp.Q.value=14;
+  const bp2=actx.createBiquadFilter(); bp2.type='bandpass'; bp2.frequency.value=1300+Math.random()*500; bp2.Q.value=9;
+  const g=actx.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.09,t+0.35); g.gain.linearRampToValueAtTime(0.09,t+dur-0.4); g.gain.linearRampToValueAtTime(0.0001,t+dur);
+  src.connect(bp); bp.connect(bp2); bp2.connect(g); g.connect(actx.destination); src.start(t);
+}
+function buildingGroan(){
+  if(!actx||!audioOn) return; const t=actx.currentTime;
+  const f=38+Math.random()*55, dur=2.2+Math.random()*2.4;
+  beep('sawtooth',f,f*0.68,dur,0.055); beep('sine',f*1.48,f*0.9,dur,0.038);
+}
+function waterDrip(){
+  if(!actx||!audioOn) return; const t=actx.currentTime;
+  beep('sine',1900+Math.random()*200,380,0.055,0.13); beep('triangle',580,190,0.07,0.055);
+}
+function distantScream(){
+  if(!actx||!audioOn) return; const t=actx.currentTime;
+  beep('sawtooth',750+Math.random()*200,180,1.4,0.13); beep('sine',1050,280,1.1,0.07);
+}
+function metalScrape(){
+  if(!actx||!audioOn) return; const t=actx.currentTime;
+  const dur=0.5+Math.random()*0.5;
+  const buf=actx.createBuffer(1,Math.floor(actx.sampleRate*dur),actx.sampleRate);
+  const d=buf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+  const src=actx.createBufferSource(); src.buffer=buf;
+  const hp=actx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=2200;
+  const g=actx.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.08,t+0.04); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  src.connect(hp); hp.connect(g); g.connect(actx.destination); src.start(t);
+}
+function gasp(){
+  if(!actx||!audioOn) return; const t=actx.currentTime;
+  beep('triangle',310,160,0.32,0.055); beep('sine',190,110,0.42,0.038);
+}
 function pickupSound(){ beep('triangle',420,880,0.12,0.2); }
 function cutSound(){ beep('square',320,90,0.16,0.22); }
 function ruiseTone(){ if(!actx||!audioOn) return; const t=actx.currentTime; [523,659,784,659].forEach((f,i)=>{ const o=actx.createOscillator(); o.type='triangle'; o.frequency.value=f;
@@ -227,8 +352,37 @@ function ruiseTone(){ if(!actx||!audioOn) return; const t=actx.currentTime; [523
 function fireSound(){ if(!actx||!audioOn) return; const t=actx.currentTime; const buf=actx.createBuffer(1,actx.sampleRate*2,actx.sampleRate); const dch=buf.getChannelData(0);
   for(let i=0;i<dch.length;i++) dch[i]=(Math.random()*2-1)*0.5; const src=actx.createBufferSource(); src.buffer=buf; const bp=actx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=600;
   const g=actx.createGain(); g.gain.value=0.0001; g.gain.exponentialRampToValueAtTime(0.25,t+0.3); g.gain.exponentialRampToValueAtTime(0.0001,t+1.8); src.connect(bp); bp.connect(g); g.connect(actx.destination); src.start(t); }
+function doorSound(){
+  if(!actx||!audioOn) return;
+  const t=actx.currentTime;
+  // crujido de bisagras oxidadas
+  beep('sawtooth',230,130,0.32,0.13);
+  beep('square',115,68,0.22,0.07);
+  // corriente de aire al cruzar el umbral (whoosh de ruido filtrado)
+  const dur=0.42, buf=actx.createBuffer(1,Math.floor(actx.sampleRate*dur),actx.sampleRate);
+  const d=buf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+  const src=actx.createBufferSource(); src.buffer=buf;
+  const bp=actx.createBiquadFilter(); bp.type='bandpass';
+  bp.frequency.setValueAtTime(1400,t); bp.frequency.exponentialRampToValueAtTime(380,t+dur); bp.Q.value=1.1;
+  const gw=actx.createGain(); gw.gain.setValueAtTime(0.0001,t);
+  gw.gain.exponentialRampToValueAtTime(0.13,t+0.06); gw.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  src.connect(bp); bp.connect(gw); gw.connect(actx.destination); src.start(t);
+  // portazo sordo al cerrarse (programado 520 ms después, justo al negro total)
+  const t2=t+0.52;
+  const ob=actx.createOscillator(); ob.type='sine';
+  ob.frequency.setValueAtTime(58,t2); ob.frequency.exponentialRampToValueAtTime(20,t2+0.28);
+  const gb=actx.createGain(); gb.gain.setValueAtTime(0.0001,t2);
+  gb.gain.exponentialRampToValueAtTime(0.26,t2+0.02); gb.gain.exponentialRampToValueAtTime(0.0001,t2+0.28);
+  ob.connect(gb); gb.connect(actx.destination); ob.start(t2); ob.stop(t2+0.3);
+  const ob2=actx.createOscillator(); ob2.type='sawtooth';
+  ob2.frequency.setValueAtTime(95,t2); ob2.frequency.exponentialRampToValueAtTime(32,t2+0.18);
+  const gb2=actx.createGain(); gb2.gain.setValueAtTime(0.0001,t2);
+  gb2.gain.exponentialRampToValueAtTime(0.11,t2+0.02); gb2.gain.exponentialRampToValueAtTime(0.0001,t2+0.18);
+  ob2.connect(gb2); gb2.connect(actx.destination); ob2.start(t2); ob2.stop(t2+0.2);
+}
 el('sound-btn').addEventListener('click',()=>{ audioOn=!audioOn; el('sound-btn').textContent=audioOn?'♪ on':'♪ off'; if(droneG) droneG.gain.value=audioOn?0.045:0; if(rainG) rainG.gain.value=(audioOn&&scene&&scene.rain)?0.06:0; });
 let beatT=0, dreadT=4;
+let heartT=0, whisperT=12, groanT=20, dripT=4, screamT=70, scrapeT=14, gaspT=0;
 
 // =================== SCENES ===================
 let activeObj=null;
@@ -242,24 +396,41 @@ const scenes={
     objects:[
       {id:'window',x:120,range:26,seq:()=>flags.win?[D("Solo lluvia y relámpagos ahí fuera.")]:[D("Me asomo a la calle… ¿su coche? No. Nada.")],onEnd:()=>{ if(!flags.win){flags.win=true; flash=1; boltSeq=3; boltT=0; sting(); afterDia=()=>startDialogue([D("Por un segundo, en el cristal… algo de brazos largos detrás de mí."),TH("(Cálmate. No hay nada.)")]); } }},
       {id:'desk',x:276,range:26,art:'desk',seq:()=>[ D("Mapas con una ruta al bosque. Y su grabadora, con una cinta dentro."), SY("Reproduces la cinta…"),
-        E("Dani… si oyes esto, no regresé. El Hotel Bellavista es una trampa de caza."),
-        E("Sella las salidas con sombras de runas rojas: los Sellos del Huésped. Solo caen destruyendo los tótems que los alimentan."),
-        E("Voy a romper el pacto. No me busques. Te quiero."), D("…El Hotel Bellavista. Elena, ¿qué hiciste?") ],onEnd:()=>clue('tape')},
-      {id:'photo',x:352,range:24,seq:()=>[ D("Una foto: papá, mamá… y detrás, ese hotel. ¿Qué hicieron ahí?") ],onEnd:()=>clue('photo')},
-      {id:'night',x:418,range:24,seq:()=>[ D("El ruiseñor de madera que talló papá. Roto: le falta la manivela de bronce."), D("\"Mientras el ruiseñor cante, las sombras no pueden tocarte.\" Lo guardo.") ],onEnd:()=>{ give('nightingale','Ruiseñor de Madera (roto)'); clue('night'); }},
+        E("Dani… si estás escuchando esto, es porque no regresé. Encontré los papeles de papá."),
+        E("Mamá y papá no podían tener hijos. En 1985 firmaron un contrato con algo que habitaba ese hotel: dos almas jóvenes a cambio de concebirnos. Esas almas éramos tú y yo."),
+        E("Tenían diez años de plazo. Cuando venció en 1995… volvieron al Bellavista a intentar romper el trato. No regresaron."),
+        E("El Hotel Bellavista no es un edificio abandonado ordinario: es una trampa de caza."),
+        E("Cuando detecta a un intruso, sella las salidas con sombras vivas marcadas con runas rojas. Los lugareños los llaman 'Los Sellos del Huésped'."),
+        E("No puedes huir de ellos; la única forma de abrirlos es destruyendo los tótems físicos que los alimentan en el corazón del hotel."),
+        E("Voy a romper el pacto de una vez por todas. No me busques. Te quiero."),
+        D("…El Hotel Bellavista. Elena, ¿qué hiciste?") ],onEnd:()=>clue('tape')},
+      {id:'photo',x:352,range:24,seq:()=>[ D("Una foto: papá, mamá… y detrás, ese hotel."), D("Papá, mamá… ¿Qué fue lo que hicieron en ese maldito lugar?") ],onEnd:()=>clue('photo')},
+      {id:'night',x:418,range:24,seq:()=>[ D("El ruiseñor de madera que talló papá. Elena se lo llevó, pero está roto: le falta la manivela de bronce. ¿Por qué lo dejaría aquí?"), D("\"Mientras el ruiseñor cante, las sombras no pueden tocarte…\" Lo guardo."), D("No te preocupes, Elena. Voy a buscarte.") ],onEnd:()=>{ give('nightingale','Ruiseñor de Madera (roto)'); clue('night'); }},
       {id:'notebook',x:470,range:22,seq:()=>[ D("Un cuaderno de Elena, lleno de notas a mano: 'Bellavista, inaugurado en 1962. Cada década, un huésped desaparece sin dejar rastro.'"), D("'El pueblo cobra del turismo… y mira a otro lado.'"), TH("(¿Cuántos antes que ella, Elena?)") ]},
       {id:'door',x:700,range:22,door:true,seq:()=>flags.clues>=3?[D("Ya sé a dónde fuiste. Voy para allá, Elena.")]:[D("Aún no. Debo registrar el apartamento.")],onEnd:()=>{ if(flags.clues>=3) go('lobby'); }},
     ]},
   lobby:{ chap:'Acto I — El Vestíbulo', w:860, floorY:182, kind:'hotel', mateo:340, lampX2:604, sanity:true,
-    totemX:46, totemFlag:'totem', sealX:800, sealN:1,
-    intro:[ M("Pasa, muchacho. Este viejo hotel muerde a quien se demora en la oscuridad."),
-      M("Cerca de mi lámpara nada puede tocarte. Lejos de la luz… la cabeza juega."),
-      D("¿Por qué me ayudas?"), M("Porque a una muchacha como tu hermana no se la deja sola aquí."),
+    totemX:46, totemFlag:'totem', sealX:800, sealN:1, ecoPos:{x:660},
+    intro:[ SY("Las puertas se cierran de golpe. Algo de sombras se lanza hacia ti. Justo antes de que te alcance, una luz cálida lo ahuyenta."),
+      M("Vamos, muchacho. La oscuridad aquí tiene hambre. Arriba."),
+      D("¿Qué… qué son esas cosas? Las puertas… están selladas como dijo Elena. ¿Quién eres tú?"),
+      M("Me llamo Mateo. Era amigo de tu hermana Elena."),
+      M("Ella llegó aquí hace una semana, Dani. Estaba asustada, perdida en estos pasillos oscuros, igual que tú ahora. Yo la salvé de esas cosas."),
+      M("Le ofrecí mi lámpara, la guié por el ala este… Nos volvimos muy cercanos. Ella me hablaba de ti todo el tiempo, de lo mucho que te extrañaba."),
+      M("Pero… cometí un error. Me separé de ella cerca del Salón de Baile y el hotel se la llevó tras los sellos. No dejaré que te pase lo mismo a ti."),
+      M("Mantente cerca de mi lámpara, Dani. Mi luz mantendrá a raya a las sombras… y a tu propia mente."),
       TH("(…Yo no le dije que buscaba a mi hermana.)"), SY("Busca la salida. No te alejes de la luz.") ],
     obj:'Encuentra la salida del vestíbulo',
     objects:[
       {id:'mateo',x:340,range:24,seq:()=>flags.totem?[M("Rompe ese tótem y el camino se abrirá.")]:[M("Quédate cerca, la luz es lo único honesto aquí.")]},
-      {id:'polaroid',x:296,range:22,art:'polaroid',seq:()=>{flags.polaroid=true;return[ D("Una Polaroid: 1985. El recepcionista es idéntico a Mateo. Idéntico."), D("Y detrás, en la pared, una sombra con garras."), M("Mi padre trabajó aquí. Un aire de familia. Y eso es humedad en el revelado."), TH("(El mismo lunar. La misma cara. No es un aire de familia.)") ];}},
+      {id:'polaroid',x:296,range:22,art:'polaroid',seq:()=>{flags.polaroid=true;return[ D("Una Polaroid: 1985. La recepcionista es joven. Y detrás, reflejado en un espejo, ese hombre: idéntico a Mateo. La misma ropa. El mismo aspecto. Pero su sombra en la pared… es una silueta con garras."),
+        SY("Detrás de la foto, una nota escrita a mano. Es el diario de Clara."),
+        {w:'DIARIO DE CLARA',c:'sp-clara',t:'"El huésped de la suite principal… Mateo. No sale de día. El gerente me prohíbe hablar con él."'},
+        {w:'DIARIO DE CLARA',c:'sp-clara',t:'"…anoche lo vi en el pasillo. Le sonreía a una sirvienta, le ofrecía su linterna… y al día siguiente ella ya no estaba."'},
+        {w:'DIARIO DE CLARA',c:'sp-clara',t:'"Su piel… parecía desprenderse de sus manos. Huele a carne vieja. Tengo miedo."'},
+        M("Mi padre trabajó aquí. Un aire de familia. Y eso es humedad en el revelado."),
+        TH("(¿Mateo? Pero esta foto es de hace cuarenta años… ¿Cómo puede tener el mismo aspecto?)"),
+        TH("('Le sonreía… le ofrecía su linterna…' Oh, no. Elena…") ];}},
       {id:'guestbook',x:158,range:22,seq:()=>[ D("Un libro de huéspedes bajo el equipaje viejo. Página tras página de agradecimientos para 'el hombre de la lámpara'."), D("'Mateo nos salvó de la oscuridad.' 'Nunca conocí a alguien tan generoso con su luz.' Décadas distintas. La misma letra apretada en cada una."), TH("(Curioso. Sigo camino.)") ]},
       {id:'stairs',x:460,range:22,stairs:'subir',seq:()=>[D("Una escalera de servicio sube hacia un altillo a oscuras.")],onEnd:()=>go('mezzanine')},
       {id:'totem',x:46,range:24,seq:()=>{ if(flags.totem) return [D("Solo ceniza y olor a quemado.")];
@@ -269,7 +440,7 @@ const scenes={
       {id:'seal',x:800,range:26,seal:1,seq:()=>flags.seal1done?[D("El umbral está libre."),M("Adelante. Yo te alumbro.")]:[ D("La salida: humo negro y runas rojas palpitantes."), M("Un Sello del Huésped. Destruye el tótem que lo alimenta, en algún rincón oscuro.") ],onEnd:()=>{ if(flags.seal1done) go('hallway'); else setObj('Destruye el tótem (rincón oscuro izquierdo)'); }},
     ]},
   hallway:{ chap:'Acto II — El Pasillo de Habitaciones', w:560, floorY:182, kind:'hotel', mateo:300, sanity:true,
-    totemX:46, totemFlag:'totem2', sealX:520, sealN:2,
+    totemX:46, totemFlag:'totem2', sealX:520, sealN:2, vigiaPos:{x:340,l:100,r:470}, ecoPos:{x:450},
     intro:[ M("Las habitaciones de huéspedes. Algunos… se quedaron más tiempo del que planeaban."),
       D("¿Por qué hay equipaje todavía en los pasillos?"), M("La gente deja cosas atrás cuando tiene prisa por irse. Sígueme, no te separes de la luz.") ],
     obj:'Encuentra la salida del pasillo',
@@ -284,22 +455,36 @@ const scenes={
       {id:'seal',x:520,range:26,seal:2,seq:()=>flags.seal2done?[D("El paso está libre.")]:[ D("Otro sello de runas rojas."), M("Igual que antes. Destruye el tótem.") ],onEnd:()=>{ if(flags.seal2done) go('service'); else setObj('Destruye el tótem (rincón izquierdo)'); }},
     ]},
   service:{ chap:'Acto III — El ala de servicios', w:840, floorY:182, kind:'hotel', mateo:330, lampX2:599, sanity:true,
-    totemX:48, totemFlag:'totem3', sealX:800, sealN:3,
+    totemX:48, totemFlag:'totem3', sealX:800, sealN:3, ecoPos:{x:560}, vigiaPos:{x:470,l:360,r:740},
     intro:[ M("El ala de servicios. La oficina del gerente guarda secretos. Mantente cerca de mí."),
       SY("Encuentra el modo de abrir el ala interior. Y lo que necesitarás para lo que viene.") ],
     obj:'Explora el ala de servicios',
     objects:[
       {id:'mateo',x:330,range:24,seq:()=>[M("Cuanto antes salgamos de aquí, mejor para los dos.")]},
-      {id:'radio',x:120,range:22,seq:()=>{flags.radio=true;return[ SY("La radio cruje. Una voz de mujer, entrecortada…"),
-        CL("…si alguien me oye… el hombre de la lámpara… no es lo que parece…"), CL("…el que ofrece su luz… es el que caza… huye antes de…"),
-        M("Estática. Interferencias de la tormenta. No hagas caso a fantasmas en la radio."), TH("(No era estática. Era una advertencia. Y él lo sabe. Disimula, Daniel.)") ];}},
+      {id:'radio',x:120,range:22,seq:()=>{flags.radio=true;return[ SY("La radio cruje. Una voz de mujer, entrecortada y distorsionada…"),
+        CL("¿Hola? ¿Hay alguien con vida? Soy Clara… recepcionista del Bellavista, 1985…"),
+        CL("Mateo no es real. Es el cascarón físico de la Entidad del hotel. Su piel se está desintegrando…"),
+        CL("…usó a tu hermana Elena para alimentarse. Se ganó su confianza con falsas promesas de ayuda… igual que hace contigo…"),
+        CL("¡Y ahora te ha traído a ti! ¡Tú eres su próximo traje! ¡No dejes que te toque! ¡Huye antes de—"),
+        SY("La radio explota en chispas y se apaga."),
+        M("Estática. Interferencias de la tormenta. No hagas caso a fantasmas en la radio."),
+        TH("(No era estática. Era una advertencia. Y él lo sabe.)"),
+        M("Dani… tardaste mucho ahí dentro. Te noto alterado. ¿Qué pasa?"),
+        D("Nada… solo la estática de la oficina. Vamos a romper el último sello."),
+        TH("(Disimula. Disimula, Daniel.)") ];}},
       {id:'note',x:200,range:22,seq:()=>{flags.code=true;return[ D("Una nota de mantenimiento: 'Combinación de la caja — el año del pacto. 1995.'") ];}},
       {id:'safe',x:262,range:24,art:'letter',seq:()=>{ if(inv.kerosene) return[D("La caja está vacía. Ya tomé lo que guardaba.")];
         if(!flags.code) return[D("Una caja fuerte. Pide una combinación que no tengo.")];
-        flags.letter=true; return[ SY("Marcas 1-9-9-5. La caja cede."), SO("Hijos míos: si leéis esto, el pacto se rompió mal."),
-        SO("En 1995 ofrecimos nuestras vidas al hotel para que os dejara crecer lejos de aquí. Cada ciclo, reclama a un huésped."),
-        SO("No vengáis nunca. Y si venís… el fuego es lo único que lo libera. Os queremos."),
-        D("Queroseno. Y una caja de cerillas secas. Los guardo."), TH("Mamá. Papá. Por eso crecimos solos.") ];},onEnd:()=>{ if(flags.code){ give('kerosene','Lata de queroseno'); give('matches','Cerillas secas'); } }},
+        flags.letter=true; return[ SY("Marcas 1-9-9-5. La caja cede. Hay una carta, escrita por tu madre. Va dirigida a tu padre."),
+        SO("Carlos, no puedo seguir fingiendo. Cada vez que miro a Elena y a Daniel, mi corazón se rompe."),
+        SO("Son nuestros hijos… pero sé de dónde vienen. El pacto que hicimos con ese hotel para poder concebirlos tiene un precio."),
+        SO("El hombre del abrigo está en el jardín, señalando a los niños. El plazo de diez años casi ha vencido."),
+        SO("No dejaré que se los lleven. Si esa cosa quiere sus vidas, tendrá que tomar las nuestras primero."),
+        SO("Mañana volveremos al Bellavista. Intentaremos romper el contrato. Si fallamos… que Dios nos perdone."),
+        D("No nos abandonaron…"),
+        D("Vinieron aquí a morir por nosotros. Se ofrecieron como sacrificio para mantenernos a salvo."),
+        TH("(Papá. Mamá. ¿Cómo cargo con eso? ¿Cómo?)"),
+        D("Queroseno. Y cerillas secas."), TH("(Las guardo. Y terminaré lo que ellos empezaron.)") ];},onEnd:()=>{ if(flags.code){ give('kerosene','Lata de queroseno'); give('matches','Cerillas secas'); } }},
       {id:'registry',x:420,range:22,seq:()=>[ D("Un registro de personal, páginas amarillas: 1962… 1985… 1995. Nombres tachados, notas al margen."), D("'No preguntar por qué se van. Cobrar el sobre y callar.' La última entrada es del mismo año que la carta de mis padres."), TH("(Todos sabían. Y todos callaron.)") ]},
       {id:'plaque',x:500,range:22,seq:()=>[ D("Un cartel enmarcado, deslucido: 'EMPLEADO DEL MES — MATEO — Su dedicación nunca falla.' La foto bajo el vidrio está tan desteñida que apenas se distingue su cara."), TH("(Lleva ahí colgado más tiempo del que debería.)") ]},
       {id:'stairs',x:650,range:20,stairs:'subir',seq:()=>[D("Una escalera de mano lleva al desván sobre la oficina.")],onEnd:()=>go('attic')},
@@ -311,7 +496,7 @@ const scenes={
         return[ D("Otro sello de runas rojas. Necesito destruir su tótem."), M("Igual que antes, muchacho.") ]; },onEnd:()=>{ if(flags.seal3done) go('library'); else setObj('Destruye el tótem (rincón izquierdo)'); }},
     ]},
   library:{ chap:'Acto IV — La Biblioteca', w:600, floorY:182, kind:'hotel', mateo:300, sanity:true,
-    totemX:46, totemFlag:'totem4', sealX:560, sealN:4,
+    totemX:46, totemFlag:'totem4', sealX:560, sealN:4, vigiaPos:{x:210,l:80,r:490}, ecoPos:{x:440},
     intro:[ M("La biblioteca. Polvo y papel viejo. A veces el silencio aquí dice más que los gritos."),
       D("¿Cuánto tiempo lleva este lugar cerrado?"), M("El suficiente. Vamos, busca la salida antes de que la tormenta empeore.") ],
     obj:'Encuentra la salida de la biblioteca',
@@ -327,7 +512,7 @@ const scenes={
       {id:'seal',x:560,range:26,seal:4,seq:()=>flags.seal4done?[D("El paso está libre.")]:[ D("Otro sello de runas rojas."), M("Ya sabes qué hacer.") ],onEnd:()=>{ if(flags.seal4done) go('boiler'); else setObj('Destruye el tótem (rincón izquierdo)'); }},
     ]},
   boiler:{ chap:'Acto V — El Sótano', w:560, floorY:182, kind:'hotel', mateo:300, sanity:true,
-    totemX:46, totemFlag:'totem5', sealX:520, sealN:5,
+    totemX:46, totemFlag:'totem5', sealX:520, sealN:5, vigiaPos:{x:380,l:120,r:490}, ecoPos:{x:230},
     intro:[ M("El sótano. La caldera que calienta lo que queda de este lugar."),
       D("Hace más calor aquí abajo. Y huele a… ¿queroseno?"), M("Maquinaria vieja. No te alejes de la lámpara; aquí abajo la oscuridad es más vieja que el hotel mismo.") ],
     obj:'Encuentra la salida del sótano',
@@ -346,7 +531,13 @@ const scenes={
     obj:'Acércate al altar',
     objects:[
       {id:'altar',x:410,range:26,seq:()=>{ if(inv.crank||inv.nightingale_fixed) return[D("La mochila de Elena, vacía. Sobre el altar ya no queda nada más.")];
-        return[ D("La mochila de Elena. Y sobre el altar… ¡la manivela de bronce!"), SY("Tomas la manivela. Encaja en el ruiseñor con un clic."), D("El ruiseñor está completo. Si canta, las sombras no podrán tocarme.") ];},onEnd:()=>{ if(!inv.crank){ give('crank'); inv.nightingale_fixed=true; refreshInv(); setObj('Enfréntate a Mateo'); } }},
+        return[ D("La mochila de Elena. Y dentro… su diario de investigación."), SY("Abres el diario en la última página."),
+          ED("Día 4. Mateo me mintió. Él es el cascarón de la Entidad."),
+          ED("Mis padres se ofrecieron en nuestro lugar en 1995, pero el hotel no se conforma. Mateo me usó para transferir su alma…"),
+          ED("Dani, si encuentras esto: haz sonar el ruiseñor. No dejes que la culpa te consuma. Te amo."),
+          D("Elena…"), TH("(Lo sabía todo. Y vino igual. Para protegerme. Como siempre lo ha hecho.)"),
+          SY("Sobre el altar, reluciendo entre el polvo: ¡la manivela de bronce!"), SY("La encajas en el ruiseñor. Un clic limpio. El mecanismo responde."),
+          D("El ruiseñor está completo. Si canta, las sombras no podrán tocarme.") ];},onEnd:()=>{ if(!inv.crank){ give('crank'); inv.nightingale_fixed=true; refreshInv(); setObj('Enfréntate a Mateo'); } }},
       {id:'plate',x:510,range:22,seq:()=>[ D("Una placa de bronce, casi cubierta de polvo, incrustada en el borde del altar."), D("'Aquí, en 1985, el primer huésped ofreció su lámpara a cambio de quedarse para siempre. El hotel nunca volvió a tener una sola noche vacía.'"), TH("(Mateo. Siempre fue Mateo.)") ]},
       {id:'mateo',x:610,range:30,seq:()=> flags.revealed?[M("Toma la luz, muchacho. Quédate para siempre.")]:revealPages(), onEnd:()=>{ if(flags.revealed && !flags.finished){ flags.finished=true; finishGame(); } }},
     ]},
@@ -355,6 +546,7 @@ const scenes={
     obj:'Busca algo útil',
     objects:[
       {id:'glove',x:120,range:22,seq:()=>inv.glove?[D("Ya tomé lo que servía aquí.")]:[ D("Un guante de cuero grueso, de un uniforme antiguo."), TH("Servirá para tocar el tótem sin quemarme.") ],onEnd:()=>{ if(!inv.glove) give('glove','Guante de cuero'); }},
+      {id:'venda_mez',x:160,range:20,seq:()=>flags.vm?[D("Ya no queda nada más aquí.")]:[ D("Un botiquín de primeros auxilios oxidado. Dentro, un rollo de venda todavía utilizable."), TH("(Puede salvarme la vida.)") ],onEnd:()=>{ if(!flags.vm){flags.vm=true;giveBandage();} }},
       {id:'down',x:200,range:22,stairs:'bajar',seq:()=>[D("Bajas de nuevo al vestíbulo.")],onEnd:()=>go('lobby')},
     ]},
   chute:{ chap:'El Conducto', w:240, floorY:182, kind:'hotel', mateo:null, sanity:false,
@@ -362,6 +554,7 @@ const scenes={
     obj:'Busca algo útil',
     objects:[
       {id:'shears',x:120,range:22,seq:()=>inv.shears?[D("Ya tomé lo que servía aquí.")]:[ D("Unas tijeras de jardinero, oxidadas, olvidadas en un cesto."), TH("Servirán para cortar el hilo rojo.") ],onEnd:()=>{ if(!inv.shears) give('shears','Tijeras de jardinero'); }},
+      {id:'venda_chu',x:160,range:20,seq:()=>flags.vc?[D("Ya no queda nada más aquí.")]:[ D("Una caja de metal con una cruz roja casi borrada. Dentro: una venda enrollada."), TH("(Guardada. No sé cuándo la necesitaré, pero lo sabré.)") ],onEnd:()=>{ if(!flags.vc){flags.vc=true;giveBandage();} }},
       {id:'up',x:200,range:22,stairs:'subir',seq:()=>[D("Subes de nuevo al pasillo.")],onEnd:()=>go('hallway')},
     ]},
   attic:{ chap:'El Desván', w:240, floorY:182, kind:'hotel', mateo:null, sanity:false,
@@ -369,6 +562,7 @@ const scenes={
     obj:'Busca algo útil',
     objects:[
       {id:'hammer',x:120,range:22,seq:()=>inv.hammer?[D("Ya tomé lo que servía aquí.")]:[ D("Un martillo de mantenimiento, pesado, cubierto de polvo."), TH("Servirá para romper el tótem.") ],onEnd:()=>{ if(!inv.hammer) give('hammer','Martillo'); }},
+      {id:'venda_atc',x:160,range:20,seq:()=>flags.va?[D("Ya no queda nada más aquí.")]:[ D("Un maletín de mantenimiento abierto. Entre las herramientas, un rollo de venda industrial."), TH("(Mejor que nada.)") ],onEnd:()=>{ if(!flags.va){flags.va=true;giveBandage();} }},
       {id:'down',x:200,range:22,stairs:'bajar',seq:()=>[D("Bajas de nuevo al ala de servicios.")],onEnd:()=>go('service')},
     ]},
   loft:{ chap:'La Galería', w:240, floorY:182, kind:'hotel', mateo:null, sanity:false,
@@ -376,6 +570,7 @@ const scenes={
     obj:'Busca algo útil',
     objects:[
       {id:'candle',x:120,range:22,seq:()=>inv.candle?[D("Ya tomé lo que servía aquí.")]:[ D("Un cirio a medio consumir, todavía encendido sobre un atril."), TH("Servirá para debilitar las runas del tótem.") ],onEnd:()=>{ if(!inv.candle) give('candle','Cirio'); }},
+      {id:'venda_lft',x:160,range:20,seq:()=>flags.vl?[D("Ya no queda nada más aquí.")]:[ D("Un libro de primeros auxilios de 1978, abierto. Pegado a la última página: una venda de gasa doblada."), TH("(Alguien dejó esto aquí con cuidado. Como si supiera que alguien lo necesitaría.)") ],onEnd:()=>{ if(!flags.vl){flags.vl=true;giveBandage();} }},
       {id:'down',x:200,range:22,stairs:'bajar',seq:()=>[D("Bajas de nuevo a la biblioteca.")],onEnd:()=>go('library')},
     ]},
   subbasement:{ chap:'El Subsótano', w:240, floorY:182, kind:'hotel', mateo:null, sanity:false,
@@ -383,6 +578,7 @@ const scenes={
     obj:'Busca algo útil',
     objects:[
       {id:'tongs',x:120,range:22,seq:()=>inv.tongs?[D("Ya tomé lo que servía aquí.")]:[ D("Unas tenazas de hierro, colgadas junto a una vieja forja."), TH("Servirán para sacar el tótem del fuego.") ],onEnd:()=>{ if(!inv.tongs) give('tongs','Tenazas de hierro'); }},
+      {id:'venda_sub',x:160,range:20,seq:()=>flags.vs?[D("Ya no queda nada más aquí.")]:[ D("Entre los escombros del suelo, una caja metálica sellada con cinta roja. Dentro: dos vendas."), TH("(Dos. Elena me dejó dos.)") ],onEnd:()=>{ if(!flags.vs){flags.vs=true;giveBandage();giveBandage();} }},
       {id:'up',x:200,range:22,stairs:'subir',seq:()=>[D("Subes de nuevo al sótano.")],onEnd:()=>go('boiler')},
     ]},
 };
@@ -396,41 +592,58 @@ function revealPages(){
   flags.revealed=true;
   return [
     M("Lo lograste. Justo como ella. Justo como todos."),
-    D("¿Dónde está Elena? ¿Qué le hiciste?"),
-    M("Está aquí. En las paredes. En la luz. Conmigo, para siempre."),
-    SY("Mateo se quita el guante. La piel se desprende como papel quemado. Debajo: oscuridad pura y runas rojas."),
-    EN("Yo también fui huésped, una vez. Alguien me ofreció su lámpara… y me convertí en ella."),
-    EN("Ahora te la ofrezco a ti, muchacho. Toma la luz. Quédate. Para siempre."),
+    D("¡La mataste! ¡Usaste su confianza para destruirla! ¡Igual que querías hacer conmigo!"),
+    M("No la maté, Daniel. Su alma ahora sostiene las paredes de este hermoso lugar. Ella me dio seis meses más de cohesión física… pero mira mis manos."),
+    SY("Mateo se quita los guantes. Sus manos son grises, agrietadas como ceniza."),
+    SY("Se rasga la mejilla. Un trozo de piel seca se desprende, revelando oscuridad pura y runas rojas ardiendo debajo. Su voz se distorsiona en un tono doble y demoníaco."),
+    EN("El cuerpo de Mateo se está desintegrando. Pero tú, Daniel… tú fuiste creado por la magia de este hotel cuando tus padres hicieron el pacto."),
+    EN("Tu carne es compatible. Eres el tributo perfecto. Eres el próximo traje."),
   ];
 }
 function finishGame(){ // decide ending from inventory
   if(inv.kerosene && inv.matches && inv.nightingale_fixed){
     startDialogue([
       D("No. Esta vez el ciclo se rompe."),
-      SY("Das cuerda al ruiseñor. La melodía te envuelve en una luz azul; la oscuridad retrocede, aullando."),
-      SY("Rocías el altar con queroseno. Enciendes una cerilla."),
-      D("Por mamá. Por papá. Por ti, Elena."),
-      EN("¡No! ¡La luz es mía! ¡MÍA!"),
-      SY("El Hotel Bellavista arde. Sales al amanecer con el ruiseñor entre las manos, aún sonando."),
+      SY("Das cuerda al ruiseñor. Una melodía de ocho notas inunda el salón. La oscuridad retrocede, aullando."),
+      SY("Un destello: Elena de niña, abrazándote durante una tormenta. La barra de cordura se llena y brilla en azul."),
+      SY("Rocías el altar con queroseno. Enciendes la cerilla."),
+      D("¡Mis padres pagaron su deuda, y yo voy a cobrar la tuya! ¡Libero a mi familia de este infierno!"),
+      EN("¡No! ¡La carne… el pacto… se deshace!"),
+      SY("El cuerpo seco de Mateo estalla en llamas azules. El fuego se extiende por las raíces de sombra que sostienen el hotel."),
+      SY("Las puertas se abren de golpe. Corres por los pasillos en llamas. La pantalla se desvanece a un blanco pacífico."),
+      SY("Amanecer. Sentado en el capó de tu coche, sostienes el ruiseñor. Emite una última nota limpia, sin distorsión."),
+      SY("Una brisa pasa entre los árboles. Por un instante, un susurro: '…Gracias, Dani. Por fin somos libres.'"),
+      TH("(Solo asientes. Guardas el ruiseñor en tu bolsillo. Arrancas el motor. Y te marchas.)"),
     ], ()=>{ fireSound(); endGame(true); });
   } else {
     startDialogue([
       D("Yo… no tengo cómo detenerte."),
       SY("La lámpara de Mateo se apaga. La oscuridad se cierra. Brazos largos por todas partes."),
-      EN("Bienvenido a casa. Ahora tú sostienes la lámpara."),
-      SY("Daniel se convierte en el nuevo Último Huésped. El ciclo continúa."),
+      SY("Mateo te sujeta la cabeza con sus manos de ceniza."),
+      EN("Gracias por el cuerpo, Dani…"),
+      SY("Estática analógica. Fundido a negro. El sonido de carne desgarrándose."),
+      SY("Una tarde soleada. Un coche se detiene frente al hotel. Un turista baja con su mapa."),
+      SY("Un hombre de abrigo largo, sombrero y guantes de cuero sale a recibirle con una sonrisa rígida y perfecta."),
+      EN("Bienvenido al Bellavista, amigo. Déjeme ayudarle con su equipaje…"),
+      SY("El ciclo continúa."),
     ], ()=>{ growl(); endGame(false); });
   }
 }
 
 // ---------- scene flow ----------
-function go(id){ fadeTo(()=>enter(id)); }
+function go(id){ doorSound(); fadeTo(()=>enter(id)); }
 function enter(id){
   sceneId=id; scene=scenes[id]; player.x= id==='prologue'?70: id==='ballroom'?70: SUBAREAS.includes(id)?40:300; player.facing= ['lobby','service','hallway','library','boiler'].includes(id)?-1:1;
   cord=1; songStable=0; songCD=0; creature.active=false; creature.vis=0; cam=0; restartScene=id;
+  vigia.active=false; vigia.vis=0; vigia.alertT=0; vigia.frozenT=0;
+  eco.active=false; eco.vis=0; eco.dormT=0; eco.updateT=0;
+  invincibleT=0; if(wounded){elBloodW.style.display='flex';}
   stamina=1; running=false; staminaExhausted=false; dreadT=4+Math.random()*3;
+  heartT=0; whisperT=10+Math.random()*8; groanT=18+Math.random()*10; dripT=3+Math.random()*3; screamT=55+Math.random()*40; scrapeT=10+Math.random()*8; gaspT=0;
   elChap.textContent=scene.chap; setObj(scene.obj);
   elCordW.style.display=scene.sanity?'flex':'none'; elRuise.style.display=scene.sanity?'block':'none';
+  el('flashwrap').style.display=scene.sanity?'flex':'none'; // solo en escenas del hotel
+  if(isTouch) el('t-flash').style.display=scene.sanity?'flex':'none';
   if(rainG) rainG.gain.value=(audioOn&&scene.rain)?0.06:0;
   showChapCard(scene.chap, ()=>{ startDialogue(scene.intro, ()=>{ state='play'; }); });
 }
@@ -440,7 +653,11 @@ function showChapCard(txt,cb){ const card=el('chapcard'); el('chapct').textConte
 function fadeTo(cb){ const ov=document.createElement('div'); ov.style.cssText='position:absolute;inset:0;background:#000;opacity:0;z-index:9;transition:opacity .7s;pointer-events:none;';
   el('stage').appendChild(ov); requestAnimationFrame(()=>ov.style.opacity='1'); setTimeout(()=>{ cb(); ov.style.opacity='0'; setTimeout(()=>ov.remove(),700); },720); }
 
-function fail(){ state='fail'; beep('sawtooth',900,60,0.9,0.32); creature.active=false; el('fail').classList.remove('hidden'); }
+function fail(msg){ state='fail'; beep('sawtooth',900,60,0.9,0.32);
+  creature.active=false; vigia.alertT=0; eco.vis=0;
+  wounded=false; elBloodW.style.display='none';
+  el('fail-sub').textContent=msg||'Te alejaste demasiado de la luz.';
+  el('fail').classList.remove('hidden'); }
 function endGame(good){ state='end';
   fadeTo(()=>{ const t=el('end-title'), s=el('end-sub');
     if(good){ t.innerHTML='FINAL <span class="blue">VERDADERO</span><br>El ciclo se rompe'; s.textContent='Sobreviviste. Elena se fue, pero el hotel ya no reclamará a nadie más. El ruiseñor sigue cantando.'; }
@@ -494,6 +711,58 @@ function update(dt){ gameT+=dt;
       const danger=1-cord; beatT-=dt; if(beatT<=0&&danger>0.25){ beep('sine',70,40,0.16,0.3+danger*0.4); beatT=1.2-danger*0.7; }
     }
 
+    // desangrado
+    if(wounded){
+      invincibleT=Math.max(0,invincibleT-dt);
+      blood=Math.max(0,blood-dt/45);
+      elBloodF.style.width=(blood*100)+'%';
+      elBloodF.style.background=blood>0.5?'#c02020':blood>0.25?'#c06020':'#d09020';
+      if(blood<=0){fail('Te desangraste. Las vendas eran tu única salvación.');return;}
+      if(blood<0.35&&!flags.lowblood){flags.lowblood=true;toast('¡Perdiendo sangre crítica! — Busca una venda [R]');}
+    }
+    updateVigia(dt); updateEco(dt);
+    // ---- sonidos de terror ambiental ----
+    if(scene&&scene.sanity){
+      // latido: cuando está herido O La Vigía lo persigue
+      const chased=vigia.active&&vigia.alertT>1.8&&Math.abs(player.x-vigia.x)<180;
+      if(wounded||chased){
+        heartT-=dt;
+        if(heartT<=0){
+          const spd=wounded?(1-blood):0.6;
+          heartbeat(spd);
+          heartT = wounded ? Math.max(0.38, 1.0-(1-blood)*0.55) : 0.48;
+        }
+        // respiración agitada cuando la sangre baja del 40%
+        if(wounded&&blood<0.40){ gaspT-=dt; if(gaspT<=0){ gasp(); gaspT=2.8+Math.random()*1.2; } }
+      } else { heartT=0; gaspT=0; }
+
+      // susurros cuando la cordura es baja
+      if(cord<0.52){ whisperT-=dt; if(whisperT<=0){ whisper(); whisperT=7+Math.random()*8+(cord*12); } }
+      else { whisperT=Math.max(whisperT,8); }
+
+      // gemido estructural del edificio (raro y aleatorio)
+      groanT-=dt; if(groanT<=0){ buildingGroan(); groanT=22+Math.random()*20; }
+
+      // chillido lejano (muy raro — terror puro)
+      screamT-=dt; if(screamT<=0){ distantScream(); screamT=60+Math.random()*55; }
+
+      // goteo y raspado de metal en sótano/subareas profundas
+      if(['boiler','subbasement','chute'].includes(sceneId)){
+        dripT-=dt; if(dripT<=0){ waterDrip(); dripT=2.8+Math.random()*3.5; }
+        scrapeT-=dt; if(scrapeT<=0){ metalScrape(); scrapeT=9+Math.random()*8; }
+      }
+    }
+    // ---- fin sonidos ambientales ----
+
+    // recarga de la linterna (10 segundos)
+    if(flashCharge<1){
+      const prev=flashCharge;
+      flashCharge=Math.min(1,flashCharge+dt/10);
+      elFlashF.style.width=(flashCharge*100)+'%';
+      elFlashF.style.background=flashCharge<0.4?'#c04828':flashCharge<0.8?'#c8a030':'#e0dc90';
+      if(prev<1&&flashCharge>=1){ flashReadySound(); toast('⚡ Linterna cargada.'); }
+    }
+    if(flashT>0) flashT=Math.max(0,flashT-dt*3.5);
     activeObj=null; let best=999;
     for(const o of scene.objects){ const dx=Math.abs(player.x-o.x); if(dx<o.range&&dx<best){best=dx;activeObj=o;} }
     if(activeObj){ elHint.style.display='block'; elHint.textContent=activeObj.door?'▲ E / ↑ salir':activeObj.id==='mateo'?'▲ E / ↑ hablar':activeObj.stairs?'▲ E / ↑ '+activeObj.stairs:'▲ E / ↑ examinar'; }
@@ -506,6 +775,113 @@ function update(dt){ gameT+=dt;
   if(state==='card'){ chapTimer-=dt; if(chapTimer<=0){ el('chapcard').classList.add('hidden'); const cb=chapCb; chapCb=null; if(cb) cb(); } }
 }
 function spawnCreature(){ creature.active=true; creature.vis=0; growl(); creature.x=player.x<scene.mateo?6:scene.w-6; }
+
+// ---- La Vigía: patrulla, detecta carreras ----
+function updateVigia(dt){
+  if(!scene||!scene.vigiaPos){vigia.active=false;return;}
+  if(!vigia.active){
+    vigia.active=true; vigia.x=scene.vigiaPos.x;
+    vigia.patrolL=scene.vigiaPos.l; vigia.patrolR=scene.vigiaPos.r;
+    vigia.dir=1; vigia.alertT=0; vigia.vis=0; vigia.frozenT=0;
+  }
+  vigia.vis=Math.min(1,vigia.vis+dt*0.7);
+  // El ruiseñor la congela
+  if(songStable>0&&vigia.frozenT<=0){
+    vigia.frozenT=songStable+1.2; vigia.alertT=0;
+    if(!flags.vhint){flags.vhint=true; toast('♪ La melodía congela a La Vigía');}
+  }
+  if(vigia.frozenT>0){vigia.frozenT=Math.max(0,vigia.frozenT-dt);return;}
+  const dx=Math.abs(player.x-vigia.x);
+  // Detecta si el jugador corre cerca
+  if(running&&dx<145){
+    if(vigia.alertT<=0&&!flags.valert){flags.valert=true; toast('¡La Vigía te oyó! — deja de correr');}
+    vigia.alertT=Math.min(4,vigia.alertT+dt*2.5);
+  } else {
+    vigia.alertT=Math.max(0,vigia.alertT-dt*0.8);
+  }
+  if(vigia.alertT>0.2){
+    vigia.x+=Math.sign(player.x-vigia.x)*68*dt;
+    if(dx<10){hit();return;}
+  } else {
+    vigia.x+=vigia.dir*36*dt;
+    if(vigia.x>=vigia.patrolR){vigia.x=vigia.patrolR;vigia.dir=-1;}
+    if(vigia.x<=vigia.patrolL){vigia.x=vigia.patrolL;vigia.dir=1;}
+  }
+}
+
+// ---- El Eco: rastreador que pierde al jugador si se detiene ----
+function updateEco(dt){
+  if(!scene||!scene.ecoPos){eco.active=false;return;}
+  if(!eco.active){
+    eco.active=true; eco.x=scene.ecoPos.x; eco.targetX=scene.ecoPos.x;
+    eco.updateT=3.5; eco.vis=0; eco.dormT=3;
+  }
+  if(eco.dormT>0){
+    eco.dormT-=dt;
+    if(eco.dormT<=0&&!flags.ecohint){flags.ecohint=true; toast('El Eco — Quédate quieto: pierde tu rastro');}
+    return;
+  }
+  eco.vis=Math.min(1,eco.vis+dt*0.45);
+  // Actualiza su objetivo solo mientras el jugador se mueve
+  eco.updateT-=dt;
+  if(player.moving&&eco.updateT<=0){
+    eco.targetX=player.x;
+    eco.updateT=2+Math.random()*1.2;
+  }
+  // Movimiento lento hacia el último punto conocido
+  const tdx=eco.targetX-eco.x;
+  if(Math.abs(tdx)>5) eco.x+=Math.sign(tdx)*24*dt;
+  // Se disuelve en la luz de Mateo
+  const inL=scene.sanity&&(
+    Math.abs(eco.x-scene.mateo)<70||
+    (scene.lampX2!=null&&Math.abs(eco.x-scene.lampX2)<72)
+  );
+  if(inL){eco.vis=Math.max(0,eco.vis-dt*2.5);if(eco.vis<=0){eco.active=false;eco.dormT=14;return;}}
+  // Mata al contacto
+  if(Math.abs(player.x-eco.x)<11){hit();return;}
+}
+
+function drawVigia(x,fy,alertT,frozenT){
+  ctx.save();
+  if(frozenT>0) ctx.globalAlpha=0.5+0.3*Math.sin(gameT*14);
+  const col=frozenT>0?'#141830':alertT>0.2?'#180808':'#0c0e18';
+  // piernas
+  px(x-4,fy-14,4,14,col); px(x+1,fy-14,4,14,col);
+  // torso
+  px(x-5,fy-42,11,28,col);
+  // cabeza angular (triángulo)
+  ctx.fillStyle=col;
+  ctx.beginPath();ctx.moveTo(x-7,fy-42);ctx.lineTo(x+7,fy-42);ctx.lineTo(x,fy-60);ctx.closePath();ctx.fill();
+  // ojo
+  const eyeC=frozenT>0?'#5070c8':alertT>0.2?'#d82020':'#b8b090';
+  ctx.fillStyle=eyeC;
+  ctx.beginPath();ctx.ellipse(x,fy-50,3,2,0,0,Math.PI*2);ctx.fill();
+  // halo de alerta
+  if(alertT>0.2){
+    const p=0.5+0.5*Math.sin(gameT*9);
+    ctx.globalAlpha=(ctx.globalAlpha||1)*(0.2+0.12*p);
+    const g=ctx.createRadialGradient(x,fy-50,1,x,fy-50,26);
+    g.addColorStop(0,'#d82020');g.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=g;ctx.fillRect(x-26,fy-76,52,52);
+  }
+  ctx.restore();
+}
+
+function drawEco(x,fy,vis){
+  ctx.save();ctx.globalAlpha=vis*0.62;
+  // resplandor difuso
+  const g=ctx.createRadialGradient(x,fy-20,2,x,fy-20,20);
+  g.addColorStop(0,'rgba(170,195,230,0.9)');g.addColorStop(1,'rgba(170,195,230,0)');
+  ctx.fillStyle=g;ctx.fillRect(x-20,fy-42,40,42);
+  // forma central translúcida
+  ctx.fillStyle='rgba(205,220,245,0.52)';
+  ctx.fillRect(x-4,fy-38,8,30);
+  ctx.beginPath();ctx.ellipse(x,fy-40,5,7,0,0,Math.PI*2);ctx.fill();
+  // líneas de scan
+  ctx.globalAlpha*=0.25;
+  for(let yy=fy-42;yy<fy;yy+=3){ctx.fillStyle='rgba(0,0,0,0.6)';ctx.fillRect(x-6,yy,12,1);}
+  ctx.restore();
+}
 function updateWeather(dt){ if(boltSeq===0){ nextBolt-=dt; if(nextBolt<=0){ boltSeq=1; boltT=0; nextBolt=4+Math.random()*7; } }
   if(boltSeq>0){ boltT+=dt; if(boltSeq===1){ flash=0.9; if(boltT>0.06){boltSeq=2;boltT=0;} } else if(boltSeq===2){ flash=0.15; if(boltT>0.05){boltSeq=3;boltT=0;} }
     else if(boltSeq===3){ flash=1; if(boltT>0.08){boltSeq=4;boltT=0; thunder(0.5+Math.random()*0.4);} } else if(boltSeq===4){ flash=Math.max(0,flash-dt*3); if(flash<=0){boltSeq=0;} } }
@@ -530,6 +906,8 @@ function drawScene(){ if(!scene) return; const fy=scene.floorY; let c=Math.round
   if(scene.mateo!=null) drawMateo(Math.round(scene.mateo-c),fy, sceneId==='ballroom'&&flags.revealed);
   drawDaniel(Math.round(player.x-c),fy,player.facing,player.walk);
   if(creature.active&&creature.vis>0.02) drawCreature(Math.round(creature.x-c),fy,creature.vis);
+  if(vigia.active&&vigia.vis>0.02) drawVigia(Math.round(vigia.x-c),fy,vigia.alertT,vigia.frozenT);
+  if(eco.active&&eco.vis>0.02) drawEco(Math.round(eco.x-c),fy,eco.vis);
 
   // lighting
   lightPass(c,fy);
@@ -565,6 +943,11 @@ function lightPass(c,fy){
     ctx.fillStyle='rgba(70,20,90,'+(d*0.3)+')'; ctx.fillRect(0,0,VW,VH);
     ctx.globalAlpha=d*0.5; for(let y=(Math.floor(gameT*60)%4);y<VH;y+=4){ ctx.fillStyle='rgba(0,0,0,0.25)'; ctx.fillRect(0,y,VW,1); } ctx.globalAlpha=1;
     if(Math.random()<d*0.4){ ctx.fillStyle='rgba(200,40,40,'+(d*0.22)+')'; ctx.fillRect(0,0,VW,VH); } } }
+  if(wounded){ const bl=1-blood;
+    ctx.fillStyle='rgba(160,10,10,'+(0.08+bl*0.18)+')'; ctx.fillRect(0,0,VW,VH);
+    if(bl>0.4){ const p=0.5+0.5*Math.sin(gameT*(4+bl*6));
+      ctx.fillStyle='rgba(200,20,20,'+(p*bl*0.18)+')'; ctx.fillRect(0,0,VW,VH); }
+    if(invincibleT>0){ ctx.fillStyle='rgba(255,255,255,'+(invincibleT/3.5*0.12)+')'; ctx.fillRect(0,0,VW,VH); } }
 
   const dn=scene.sanity?(1-cord):0;
   const vg=ctx.createRadialGradient(VW/2,VH/2,VH*0.32,VW/2,VH/2,VH*(0.95-dn*0.3));
@@ -576,6 +959,12 @@ function lightPass(c,fy){
   const lampY = scene.kind==='ballroom'?90:fy-30, lampRr= scene.kind==='ballroom'?80:scene.kind==='apartment'?42:76;
   for(const m of motes){ const sx=m.x-c,sy=m.y; if(Math.hypot(sx-lampX,sy-lampY)<lampRr){ ctx.fillStyle='rgba(255,224,170,0.45)'; ctx.fillRect(Math.round(sx),Math.round(sy),1,1); } }
   ctx.restore();
+  // destello de linterna: sobreexpone toda la pantalla brevemente
+  if(flashT>0){
+    const f=flashT>0.7?1:flashT/0.7; // mantiene blanco puro los primeros 0.3s, luego decae
+    ctx.fillStyle='rgba(255,252,235,'+( f*0.94 )+')';
+    ctx.fillRect(0,0,VW,VH);
+  }
 }
 
 // ---- backgrounds ----
@@ -583,7 +972,7 @@ function bgApartment(c,fy){ px(0,0,VW,fy,'#2c302b'); px(0,0,VW,38,'#202420');
   for(let x=-c%26;x<VW;x+=26) px(x,38,2,fy-38,'#333a32');
   // ceiling stain, oculta en la sombra salvo que se mire hacia arriba con la lámpara
   px(298-c,2,20,9,'#171a15'); px(304-c,1,4,12,'#13160f'); px(308-c,4,2,16,'#13160f');
-  drawWindow(94-c,26);
+  drawWindow(94-c,26,flags.win);
   // maps+threads
   ctx.strokeStyle='#7a2020'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(200-c,56); ctx.lineTo(216-c,60); ctx.lineTo(206-c,74); ctx.stroke();
   for(const p of [[196,52],[212,56],[202,70]]) { px(p[0]-c,p[1],10,8,'#b6ac8a'); }
@@ -601,7 +990,32 @@ function bgApartment(c,fy){ px(0,0,VW,fy,'#2c302b'); px(0,0,VW,38,'#202420');
   // wardrobe (relleno del pasillo ahora más largo)
   px(592-c,fy-50,30,50,'#241c14'); px(596-c,fy-46,22,42,'#332515');
   // door
-  px(696-c,fy-66,40,66,'#221a12'); px(700-c,fy-62,32,62,'#382818'); px(726-c,fy-34,3,3,'#caa860'); }
+  px(696-c,fy-66,40,66,'#221a12'); px(700-c,fy-62,32,62,'#382818'); px(726-c,fy-34,3,3,'#caa860');
+  // horror: manchas de moho en el techo
+  px(48-c,1,32,5,'#191d16'); px(56-c,0,14,8,'#151914'); px(520-c,0,24,5,'#191d16');
+  // horror: huella ensangrentada en el vidrio interior de la ventana
+  drawHandprint(116-c,65);
+  // horror: pastillas derramadas sobre la mesa
+  for(const[dx,dy]of[[-4,0],[-1,-1],[2,1],[5,0],[8,-1],[10,1]]){ctx.fillStyle='rgba(190,190,205,0.5)';ctx.beginPath();ctx.ellipse(142-c+dx,fy-10+dy,2,1,dx*0.3,0,Math.PI*2);ctx.fill();}
+  // horror: planta muerta marchita junto a la ventana
+  px(72-c,fy-30,5,30,'#252013'); px(68-c,fy-38,5,9,'#272509'); px(65-c,fy-32,5,5,'#29280a'); px(72-c,fy-44,7,5,'#2e2a09');
+  // horror: mancha de sangre seca en el suelo cerca del sofá
+  ctx.fillStyle='rgba(85,10,7,0.27)'; ctx.beginPath(); ctx.ellipse(76-c,fy+4,22,5,0,0,Math.PI*2); ctx.fill();
+  // horror: X roja rayada sobre las caras de la foto familiar
+  ctx.save(); ctx.strokeStyle='rgba(145,22,15,0.72)'; ctx.lineWidth=1.2;
+  ctx.beginPath(); ctx.moveTo(343-c,fy-30); ctx.lineTo(351-c,fy-22); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(351-c,fy-30); ctx.lineTo(343-c,fy-22); ctx.stroke(); ctx.restore();
+  // horror: arañazos desesperados en la pared junto al armario
+  ctx.save(); ctx.strokeStyle='rgba(130,90,60,0.42)'; ctx.lineWidth=0.8;
+  [[572-c,fy-47,568-c,fy-20],[575-c,fy-45,571-c,fy-19],[579-c,fy-48,575-c,fy-21],[582-c,fy-44,578-c,fy-22]].forEach(([x1,y1,x2,y2])=>{ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}); ctx.restore();
+  // horror: taza volcada rota
+  px(153-c,fy-12,6,4,'#6a4e3c'); px(150-c,fy-9,13,2,'rgba(65,38,22,0.38)');
+  // horror: periódico en el suelo cerca de la puerta
+  px(656-c,fy-4,44,7,'#9a9280'); for(let i=0;i<3;i++) px(660-c,fy-2+i*2,38-i*6,1,'#808070');
+  // horror: telarañas en esquinas del techo
+  drawCobweb(6-c,40,17); drawCobweb(746-c,40,16);
+  // horror: mensaje borrado en el espejo del armario
+  drawWallText(594-c,fy-32,'NO VUELVAS',0.28); }
 
 function bgHotel(c,fy){ px(0,0,VW,fy,'#241f26'); px(0,0,VW,34,'#1a161f');
   for(let x=-c%30;x<VW;x+=30){ px(x,34,1,fy-34,'#2c2730'); }
@@ -613,26 +1027,168 @@ function bgHotel(c,fy){ px(0,0,VW,fy,'#241f26'); px(0,0,VW,34,'#1a161f');
   px(0,fy,VW,VH-fy,'#221e22'); px(250-c,fy+4,180,VH,'#4a1c20');
   // mobiliario propio de cada escenario
   if(sceneId==='lobby'){ px(270-c,fy-26,76,26,'#3a2c1e'); px(270-c,fy-30,76,5,'#4a3826'); px(320-c,fy-33,12,4,'#cfc9bb'); px(280-c,fy-58,52,18,'#241a12');
-    px(158-c,fy-16,18,16,'#3a2a22'); drawStairsSprite(460-c,fy); } // luggage (también guestbook) + escalera al altillo
+    px(158-c,fy-16,18,16,'#3a2a22'); drawStairsSprite(460-c,fy);
+    // horror: esqueleto desplomado en un sillón al fondo
+    px(710-c,fy-24,22,24,'#2e2820'); px(710-c,fy-28,22,5,'#3c3024'); // sillón
+    px(715-c,fy-40,10,16,'#b0a890'); px(717-c,fy-54,8,14,'#b0a890'); // caja torácica + columna
+    drawSkull(721-c,fy-65); // cráneo inclinado sobre el respaldo
+    drawBoneH(712-c,fy-30); drawBoneH(718-c,fy-27); // brazos caídos
+    // horror: fragmentos de araña de luces en el suelo
+    px(470-c,fy-5,48,4,'#4a4438'); px(480-c,fy-9,8,9,'#3c3830'); px(490-c,fy-14,5,14,'#3c3830'); px(498-c,fy-10,6,10,'#3c3830');
+    // horror: manchas oscuras en el suelo cerca de recepción
+    ctx.fillStyle='rgba(75,8,6,0.24)'; ctx.beginPath(); ctx.ellipse(305-c,fy+3,32,5,0,0,Math.PI*2); ctx.fill();
+    // horror: trozo de papel pintado arrancado de la pared
+    px(496-c,58,20,44,'#1d1921'); px(498-c,56,14,10,'#181520');
+    // horror: huellas de barro que aparecen y desaparecen
+    for(let i=0;i<5;i++){ ctx.fillStyle='rgba(46,30,16,0.38)'; ctx.beginPath(); ctx.ellipse(372-c-i*24,fy+2,5,3,i*0.35,0,Math.PI*2); ctx.fill(); }
+    // horror: telarañas en esquinas del techo del lobby
+    drawCobweb(12-c,36,20); drawCobweb(838-c,36,20);
+    // horror: aviso rayado en la pared junto a la salida
+    drawWallText(768-c,fy-52,'CIERRAN DE NOCHE',0.35);
+  } // luggage (también guestbook) + escalera al altillo
   else if(sceneId==='service'){ px(256-c,fy-30,40,30,'#2a2018'); px(258-c,fy-28,36,5,'#3a2e1c'); // safe
     px(110-c,fy-22,20,12,'#2e3640'); px(112-c,fy-20,16,2,'#4a5560'); // radio
     px(196-c,fy-14,14,8,'#cabf9a'); // note
     px(412-c,fy-14,20,14,'#4a3c28'); px(415-c,fy-16,14,4,'#cabf9a'); // registry
     px(494-c,fy-30,18,14,'#2a2018'); px(496-c,fy-28,14,10,'#b8ae98'); // plaque
-    drawStairsSprite(650-c,fy); } // escalera al desván
+    drawStairsSprite(650-c,fy);
+    // horror: salpicaduras de sangre en la pared cerca de la radio
+    ctx.save(); ctx.fillStyle='rgba(108,12,8,0.5)';
+    [[102-c,fy-28],[107-c,fy-33],[99-c,fy-22],[115-c,fy-36],[95-c,fy-26],[120-c,fy-30]].forEach(([x,y])=>{ctx.beginPath();ctx.ellipse(x,y,2,1.2,x*0.3,0,Math.PI*2);ctx.fill();}); ctx.restore();
+    // horror: goteo desde tubería hacia la radio
+    drawDrip(118-c,40,fy-58);
+    // horror: huesos y cráneo junto a la caja fuerte
+    drawBoneH(236-c,fy-4); drawBoneV(250-c,fy-8); drawSkull(234-c,fy-18);
+    // horror: silueta dibujada en el suelo (cuerpo)
+    ctx.save(); ctx.strokeStyle='rgba(155,140,115,0.18)'; ctx.lineWidth=0.8; ctx.setLineDash([2,2]);
+    ctx.beginPath(); ctx.ellipse(378-c,fy+3,24,6,0,0,Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(378-c,fy-20,7,12,0,0,Math.PI*2); ctx.stroke(); ctx.restore();
+    // horror: cadenas en la pared entre la caja fuerte y el registro
+    px(298-c,42,2,fy-50,'#4a4436'); px(304-c,50,2,fy-60,'#4a4436');
+    px(298-c,42,8,2,'#58524e'); px(304-c,50,8,2,'#58524e');
+    // horror: mensaje rayado en la pared
+    drawWallText(336-c,fy-72,'NO CONFÍES EN ÉL',0.42);
+    // horror: charco oscuro cerca de la radio
+    ctx.fillStyle='rgba(78,8,6,0.3)'; ctx.beginPath(); ctx.ellipse(116-c,fy+4,14,4,0,0,Math.PI*2); ctx.fill();
+    // horror: telarañas
+    drawCobweb(10-c,36,17); drawCobweb(820-c,36,18);
+  } // escalera al desván
   else if(sceneId==='hallway'){ px(192-c,fy-14,18,12,'#3a2a22'); px(196-c,fy-18,4,6,'#cabf9a'); // maleta + etiqueta
     px(260-c,fy-16,16,16,'#2e3640'); px(262-c,fy-14,12,3,'#4a5560'); // carrito de limpieza
-    drawStairsSprite(400-c,fy); } // rejilla al conducto
+    drawStairsSprite(400-c,fy);
+    // horror: rastros de arrastre en el suelo (alguien fue arrastrado)
+    ctx.save(); ctx.strokeStyle='rgba(96,8,6,0.38)'; ctx.lineWidth=5; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(68-c,fy+1); ctx.lineTo(360-c,fy+2); ctx.stroke();
+    ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(70-c,fy-2); ctx.lineTo(358-c,fy-1); ctx.stroke(); ctx.restore();
+    // horror: huesos dispersos junto al equipaje
+    drawBoneH(160-c,fy-3); drawBoneV(178-c,fy-7); drawSkull(172-c,fy-18);
+    // horror: puerta entreabierta con oscuridad absoluta dentro (~x=330)
+    px(328-c,fy-54,24,54,'#201c28'); px(330-c,fy-52,7,50,'#0c0a10'); // hueco de oscuridad
+    // horror: "AYUDA" arañado en la pared
+    drawWallText(234-c,fy-64,'A Y U D A',0.48);
+    drawWallText(237-c,fy-56,'A Y U ...',0.28);
+    // horror: huellas ensangrentadas en la pared hacia la puerta oscura
+    drawHandprint(292-c,fy-58); drawHandprint(308-c,fy-64); drawHandprint(320-c,fy-55);
+    // horror: mancha en el techo sobre los rastros de arrastre
+    px(196-c,36,8,fy-58,'#1e1a22'); px(197-c,fy-54,5,22,'rgba(85,12,10,0.28)');
+    // horror: zapato solo sin su dueño
+    px(422-c,fy-5,11,5,'#382818'); px(424-c,fy-9,5,4,'#382818');
+    // horror: telarañas en esquinas
+    drawCobweb(6-c,36,15); drawCobweb(546-c,36,16);
+  } // rejilla al conducto
   else if(sceneId==='library'){ for(let r=0;r<4;r++)for(let b=0;b<10;b++) px(34-c+b*14,50+r*30,12,26,['#523434','#344452','#52482c','#34523a'][(r+b)%4]); // estantería
     px(150-c,fy-12,20,10,'#cabf9a'); // tablón de recortes
     px(414-c,fy-34,14,12,'#3a2e18'); px(416-c,fy-32,10,8,'#c8b860'); // placa dorada
-    drawStairsSprite(360-c,fy); } // escalerilla a la galería
+    drawStairsSprite(360-c,fy);
+    // horror: cráneo usado como pisapapeles en el extremo de la estantería
+    drawSkull(178-c,44);
+    // horror: libros caídos desparramados en el suelo
+    px(88-c,fy-5,14,5,'#523434'); px(95-c,fy-9,12,5,'#344452'); px(104-c,fy-6,10,6,'#52482c'); px(115-c,fy-4,8,4,'#34523a');
+    // horror: "MATEO" grabado con fuego en la pared sobre la estantería
+    ctx.save(); ctx.font='7px monospace'; ctx.fillStyle='rgba(155,38,26,0.58)'; ctx.fillText('M A T E O',36-c,42); ctx.restore();
+    // horror: soga colgando de una viga al fondo (~x=520)
+    px(520-c,32,2,32,'#38302a'); // cuerda
+    ctx.save(); ctx.strokeStyle='#38302a'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.ellipse(521-c,66,7,4,0,0,Math.PI*2); ctx.stroke(); ctx.restore(); // lazo
+    // horror: silla volcada (~x=480)
+    px(478-c,fy-4,20,4,'#28201a'); px(478-c,fy-14,4,14,'#28201a'); px(488-c,fy-20,4,8,'#28201a'); px(494-c,fy-6,4,10,'#28201a');
+    // horror: charco oscuro bajo la soga
+    ctx.fillStyle='rgba(68,8,5,0.28)'; ctx.beginPath(); ctx.ellipse(521-c,fy+4,16,4,0,0,Math.PI*2); ctx.fill();
+    // horror: huellas ensangrentadas en la estantería
+    drawHandprint(198-c,fy-44);
+    // horror: velas quemadas hasta el tope junto a la soga
+    px(502-c,fy-40,3,14,'#c8c0a6'); px(502-c,fy-42,5,3,'rgba(195,175,135,0.38)');
+    px(510-c,fy-36,3,10,'#c8c0a6'); px(510-c,fy-38,5,3,'rgba(195,175,135,0.3)');
+    // horror: telarañas en esquinas
+    drawCobweb(8-c,36,16); drawCobweb(582-c,36,18);
+  } // escalerilla a la galería
   else if(sceneId==='boiler'){ for(let x=-c%40;x<VW;x+=40) px(x,30,30,4,'#2c2a30'); // tuberías
     px(280-c,fy-50,60,50,'#2a2018'); ctx.fillStyle='rgba(220,120,40,'+(0.3+0.15*Math.sin(smokeT*3))+')'; ctx.fillRect(295-c,fy-30,10,10); // caldera con brasa
     px(192-c,fy-20,16,8,'#5a4a30'); // placa de hierro
-    drawStairsSprite(400-c,fy); } // escalera al subsótano
+    drawStairsSprite(400-c,fy);
+    // horror: huesos calcinados junto a la caldera
+    drawBoneH(286-c,fy-4); drawBoneV(296-c,fy-8); drawBoneH(302-c,fy-3); drawSkull(288-c,fy-18);
+    // horror: huellas de manos que suben por la pared y luego se detienen
+    drawHandprint(30-c,fy-42); drawHandprint(28-c,fy-64); drawHandprint(32-c,fy-84); // paradas abruptamente
+    // horror: cadenas en la pared izquierda
+    px(156-c,36,3,fy-48,'#4a4436'); px(163-c,44,3,fy-56,'#4a4436');
+    px(156-c,36,10,2,'#585248'); px(163-c,44,10,2,'#585248');
+    // horror: cráneo adicional en el suelo
+    drawSkull(180-c,fy-12);
+    // horror: goteo de líquido oscuro desde tubería
+    drawDrip(360-c,32,fy-48);
+    ctx.fillStyle='rgba(68,6,4,0.33)'; ctx.beginPath(); ctx.ellipse(361-c,fy+4,11,3,0,0,Math.PI*2); ctx.fill();
+    // horror: marcas de conteo de días en la pared (5 palillos)
+    ctx.save(); ctx.strokeStyle='rgba(145,98,65,0.43)'; ctx.lineWidth=0.8;
+    [[84,fy-70,88,fy-54],[90,fy-70,94,fy-54],[96,fy-70,100,fy-54],[102,fy-70,106,fy-54]].forEach(([x1,y1,x2,y2])=>{ctx.beginPath();ctx.moveTo(x1-c,y1);ctx.lineTo(x2-c,y2);ctx.stroke();});
+    ctx.beginPath(); ctx.moveTo(82-c,fy-60); ctx.lineTo(108-c,fy-65); ctx.stroke(); // el quinto diagonal
+    ctx.restore();
+    // horror: telarañas densas en esquinas (el más profundo)
+    drawCobweb(6-c,36,16); drawCobweb(542-c,36,18);
+    drawCobweb(10-c,fy-30,12); // telaraña a ras del suelo en esquina
+  } // escalera al subsótano
   else if(SUBAREAS.includes(sceneId)){ px(110-c,fy-16,20,14,'#3a2e1e'); px(113-c,fy-14,14,10,'#cabf9a'); // caja con la herramienta
-    drawStairsSprite(200-c,fy); } // escalera de vuelta
+    drawStairsSprite(200-c,fy);
+    drawCobweb(8-c,36,15); // telaraña común en todas las subareas
+    if(sceneId==='mezzanine'){
+      // horror: maleta antigua abierta y vacía
+      px(28-c,fy-28,26,28,'#28201c'); px(30-c,fy-26,22,4,'#382c24'); px(30-c,fy-22,22,16,'#1a1410');
+      // horror: abrigo vacío colgado (sin nadie dentro)
+      px(60-c,fy-50,8,50,'#261e14'); px(56-c,fy-52,16,4,'#261e14'); px(58-c,fy-58,12,8,'#262014');
+      // horror: cráneo detrás del abrigo
+      drawSkull(62-c,fy-74);
+    } else if(sceneId==='chute'){
+      // horror: huesos en el fondo del conducto
+      drawBoneH(38-c,fy-5); drawBoneV(54-c,fy-8); drawBoneH(62-c,fy-3);
+      ctx.fillStyle='rgba(68,8,5,0.33)'; ctx.beginPath(); ctx.ellipse(68-c,fy+3,16,4,0,0,Math.PI*2); ctx.fill();
+      // horror: mensaje arañado en el metal
+      drawWallText(30-c,fy-42,'VUELVE',0.45);
+    } else if(sceneId==='attic'){
+      // horror: maniquí en el rincón
+      px(48-c,fy-40,14,40,'#28221c'); px(44-c,fy-42,22,6,'#28221c'); // torso + hombros
+      drawSkull(52-c,fy-54); // cabeza del maniquí = calavera
+      // horror: juguete roto en el suelo
+      px(82-c,fy-6,10,4,'#52323a'); px(84-c,fy-10,4,4,'#9a7a6a'); px(88-c,fy-8,3,3,'#52323a');
+    } else if(sceneId==='loft'){
+      // horror: cráneo en la estantería superior
+      drawSkull(170-c,fy-68);
+      // horror: huesos en el suelo
+      drawBoneH(40-c,fy-4); drawBoneV(58-c,fy-7);
+      // horror: advertencia en la pared
+      drawWallText(78-c,fy-32,'no mires arriba',0.38);
+      drawWallText(78-c,fy-24,'no mires arriba',0.22);
+    } else if(sceneId==='subbasement'){
+      // horror: cadenas en la pared — el lugar más profundo
+      px(28-c,36,3,fy-48,'#4a4436'); px(36-c,44,3,fy-56,'#4a4436');
+      px(28-c,36,10,2,'#585248'); px(36-c,44,10,2,'#585248');
+      // horror: múltiples restos (el lugar donde las víctimas terminan)
+      drawSkull(20-c,fy-14); drawSkull(42-c,fy-10); drawBoneH(50-c,fy-4); drawBoneV(30-c,fy-5);
+      // horror: goteo desde el techo
+      drawDrip(100-c,36,fy-52);
+      // horror: mensaje final en la pared
+      drawWallText(74-c,fy-60,'SIN SALIDA',0.5);
+    }
+  } // escalera de vuelta
   // segunda lámpara de pared (tramos largos)
   if(scene.lampX2!=null){ px(scene.lampX2-3-c,fy-38,6,5,'#caa860'); px(scene.lampX2-2-c,fy-34,4,10,'#332a1a'); }
   // totem (left)
@@ -642,6 +1198,34 @@ function bgHotel(c,fy){ px(0,0,VW,fy,'#241f26'); px(0,0,VW,34,'#1a161f');
 function drawStairsSprite(x,fy){ px(x-10,fy-4,28,4,'#1e1a22'); px(x-6,fy-12,20,8,'#241f28'); px(x-2,fy-20,12,8,'#241f28'); px(x+2,fy-28,8,8,'#241f28'); }
 function drawTotemDecor(x,fy,done){ if(!done){ const p=0.5+0.5*Math.sin(smokeT*4); px(x+2,fy-18,10,18,'#2a2420'); px(x+4,fy-16,2,12,'#b0a890'); px(x+6,fy-12,2,2,'rgba(220,40,40,'+(0.6+0.4*p)+')'); }
   else px(x,fy-3,16,3,'#141014'); }
+
+// ---- helpers de ambientación de terror ----
+function drawSkull(x,y){
+  px(x-3,y-5,7,4,'#b8b090'); px(x-4,y-3,9,3,'#b8b090');
+  px(x-2,y-3,2,2,'#0e0c0a'); px(x+1,y-3,2,2,'#0e0c0a'); // cuencas
+  px(x-1,y-1,1,1,'#201618'); // nasal
+  px(x-3,y+1,6,2,'#a8a080'); // mandíbula
+  px(x-2,y+2,1,2,'#0e0c0a'); px(x,y+2,1,2,'#0e0c0a'); px(x+2,y+2,1,2,'#0e0c0a'); // dientes
+}
+function drawBoneH(x,y){ px(x,y,10,2,'#aea890'); px(x-1,y-1,3,4,'#aea890'); px(x+8,y-1,3,4,'#aea890'); }
+function drawBoneV(x,y){ px(x,y,2,10,'#aea890'); px(x-1,y-1,4,3,'#aea890'); px(x-1,y+8,4,3,'#aea890'); }
+function drawHandprint(x,y){
+  const h='rgba(125,22,14,0.62)';
+  px(x-2,y,6,5,h); px(x-3,y-7,2,7,h); px(x-1,y-8,2,7,h); px(x+1,y-8,2,7,h); px(x+3,y-7,2,6,h);
+}
+function drawCobweb(x,y,r){
+  ctx.save(); ctx.strokeStyle='rgba(150,145,132,0.22)'; ctx.lineWidth=0.5;
+  for(let a=0;a<6;a++){const ag=a*Math.PI/3;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(ag)*r,y+Math.sin(ag)*r);ctx.stroke();}
+  for(const d of [r*0.35,r*0.65,r]){ctx.beginPath();ctx.arc(x,y,d,0,Math.PI*2);ctx.stroke();}
+  ctx.restore();
+}
+function drawDrip(x,y,len){
+  px(x,y,2,len,'rgba(105,10,7,0.5)');
+  ctx.fillStyle='rgba(105,10,7,0.4)'; ctx.beginPath(); ctx.ellipse(x+1,y+len+3,3,2,0,0,Math.PI*2); ctx.fill();
+}
+function drawWallText(x,y,txt,alpha){
+  ctx.save(); ctx.font='6px monospace'; ctx.fillStyle='rgba(165,120,85,'+alpha+')'; ctx.fillText(txt,x,y); ctx.restore();
+}
 
 function bgBallroom(c,fy){ px(0,0,VW,fy,'#10131a'); px(0,0,VW,30,'#0a0c12');
   // broken glass ceiling + moonbeam
@@ -654,10 +1238,64 @@ function bgBallroom(c,fy){ px(0,0,VW,fy,'#10131a'); px(0,0,VW,30,'#0a0c12');
   px(398-c,fy-30,12,10,'#3f5e5a'); // Elena's backpack
   px(500-c,fy-3,14,3,'#5a5040'); // placa de bronce
   // candelabra hints
-  for(const sx of [180,360,540]){ const x=sx-c; px(x,fy-30,2,30,'#1a1620'); } }
+  for(const sx of [180,360,540]){ const x=sx-c; px(x,fy-30,2,30,'#1a1620'); }
+  // horror: esqueleto con traje formal desplomado sobre una mesa (x=200)
+  px(188-c,fy-24,30,24,'#1c1e24'); px(188-c,fy-28,30,5,'#242630'); // mesa
+  px(194-c,fy-40,12,16,'#b0a890'); // caja torácica sobre la mesa
+  drawSkull(200-c,fy-52); // cráneo apoyado en la mesa
+  px(182-c,fy-36,14,3,'#b0a890'); // brazo extendido sobre la mesa
+  // horror: sillas volcadas alrededor
+  px(146-c,fy-5,20,4,'#16181e'); px(146-c,fy-17,4,14,'#16181e'); px(156-c,fy-22,4,8,'#16181e');
+  px(618-c,fy-5,20,4,'#16181e'); px(624-c,fy-19,4,14,'#16181e'); px(630-c,fy-5,3,16,'#16181e');
+  px(700-c,fy-4,18,4,'#16181e'); px(706-c,fy-16,3,14,'#16181e'); // otra silla más
+  // horror: cristales de copa de champán rotos en el suelo
+  ctx.fillStyle='rgba(175,195,215,0.28)';
+  for(const[x,y]of[[258,fy-1],[263,fy-3],[257,fy-2],[270,fy],[266,fy-4]]){ctx.beginPath();ctx.arc(x-c,y,1.5,0,Math.PI*2);ctx.fill();}
+  for(const[x,y]of[[638,fy-1],[645,fy-3],[651,fy],[648,fy-5]]){ctx.beginPath();ctx.arc(x-c,y,1.5,0,Math.PI*2);ctx.fill();}
+  // horror: flores secas y muertas en el altar
+  px(392-c,fy-5,10,5,'#3a2a10'); px(400-c,fy-8,6,3,'#2c2008'); px(408-c,fy-5,10,5,'#3a2a10'); px(418-c,fy-4,8,4,'#302210');
+  // horror: reloj en la pared detenido a medianoche (x=350)
+  px(346-c,40,16,16,'#3e3622'); px(348-c,42,12,12,'#2a2418');
+  ctx.save(); ctx.strokeStyle='#6a6052'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(354-c,44); ctx.lineTo(354-c,50); ctx.stroke(); // manecilla de las 12
+  ctx.beginPath(); ctx.moveTo(354-c,48); ctx.lineTo(354-c,44); ctx.stroke(); // ambas apuntan arriba (medianoche)
+  ctx.restore();
+  // horror: charco de sangre bajo el esqueleto formal
+  ctx.fillStyle='rgba(48,6,4,0.28)'; ctx.beginPath(); ctx.ellipse(200-c,fy+5,20,5,0,0,Math.PI*2); ctx.fill();
+  // horror: nombres de víctimas grabados en el altar
+  ctx.save(); ctx.font='5px monospace'; ctx.fillStyle='rgba(145,112,82,0.38)'; ctx.fillText('R.Soto  C.Vega  T.Mora  ...',393-c,fy-2); ctx.restore();
+  // horror: telarañas en las columnas del salón y en las esquinas
+  drawCobweb(40-c,32,22); drawCobweb(788-c,32,22);
+  for(const sx of [180,360,540]){ drawCobweb(sx+1-c,fy-30,10); } // en los candelabros apagados
+}
 
-function drawWindow(x,y){ px(x-4,y-4,80,90,'#3a3346'); const fl=flash>0.3; px(x,y,72,82,fl?'#9fb2e2':'#16203a'); px(x,y+54,72,28,fl?'#b4c4ec':'#1e2c4a');
-  px(x+35,y,2,82,'#3a3346'); px(x,y+40,72,2,'#3a3346'); if(fl){ ctx.strokeStyle='rgba(235,242,255,0.9)'; ctx.beginPath(); ctx.moveTo(x+30,y+4); ctx.lineTo(x+24,y+30); ctx.lineTo(x+30,y+54); ctx.stroke(); } }
+function drawWindow(x,y,showCreature){
+  px(x-4,y-4,80,90,'#3a3346');
+  const fl=flash>0.3;
+  px(x,y,72,82,fl?'#9fb2e2':'#16203a');
+  px(x,y+54,72,28,fl?'#b4c4ec':'#1e2c4a');
+  // silueta de la criatura detrás del vidrio, solo visible con el relámpago
+  if(showCreature && flash>0.42){
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x,y,72,82); ctx.clip(); // recortar al vidrio
+    const p=Math.min(1,(flash-0.42)/0.58)*0.92;
+    ctx.globalAlpha=p;
+    const wx=x+36, wy=y;
+    ctx.fillStyle='#02010c';
+    // cabeza inclinada
+    ctx.beginPath(); ctx.ellipse(wx+2,wy+12,8,10,0.18,0,Math.PI*2); ctx.fill();
+    // cuello y cuerpo
+    ctx.fillRect(wx-4,wy+21,8,32);
+    // brazos MUY largos — la característica que describe el diálogo
+    ctx.strokeStyle='#02010c'; ctx.lineWidth=5; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(wx-4,wy+26); ctx.quadraticCurveTo(wx-46,wy+54,wx-42,wy+86); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(wx+4,wy+26); ctx.quadraticCurveTo(wx+46,wy+54,wx+42,wy+86); ctx.stroke();
+    ctx.restore();
+  }
+  // marco y divisiones encima de la criatura (aspecto de vidrio)
+  px(x+35,y,2,82,'#3a3346'); px(x,y+40,72,2,'#3a3346');
+  if(fl){ ctx.strokeStyle='rgba(235,242,255,0.9)'; ctx.beginPath(); ctx.moveTo(x+30,y+4); ctx.lineTo(x+24,y+30); ctx.lineTo(x+30,y+54); ctx.stroke(); }
+}
 function drawDesk(x,fy){ px(x+44,fy-44,3,18,'#262630'); px(x+40,fy-48,12,5,'#363642'); px(x,fy-20,64,6,'#56432e'); px(x,fy-14,64,14,'#463626');
   px(x+6,fy-24,24,5,'#cabf9a'); px(x+38,fy-24,18,5,'#2a2a30'); px(x+45,fy-23,2,3,'#a02828'); }
 function drawSeal(x,fy,broken){ const top=fy-72; px(x-4,top-4,42,76,'#2a2018'); px(x,top,34,72,'#0a0810');
@@ -698,6 +1336,10 @@ function frame(t){ if(!lastT) lastT=t; let dt=(t-lastT)/1000; lastT=t; if(dt>0.0
 function newGame(){ initAudio(); if(actx&&actx.state==='suspended') actx.resume();
   for(const k in flags) delete flags[k]; for(const k in inv) inv[k]=false;
   document.querySelectorAll('.item').forEach(i=>i.classList.remove('have')); refreshInv();
+  wounded=false; blood=1; invincibleT=0; bandages=0; refreshVendas();
+  elBloodW.style.display='none'; if(isTouch) el('t-venda').style.display='none';
+  flashCharge=1; flashT=0; elFlashF.style.width='100%'; elFlashF.style.background='#e0dc90';
+  if(isTouch) el('t-flash').style.display='flex';
   el('title').classList.add('hidden'); el('fail').classList.add('hidden'); el('endscr').classList.add('hidden');
   enter('prologue'); }
 function retryChapter(){ el('fail').classList.add('hidden');
